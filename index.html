@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GhostLock 三例实战汇总</title>
+<meta name="description" content="三台锁死 Bootloader 设备的 GhostLock 内存提权实战：V30 Pro、X30 Max、Redmi 13C 5G。">
+<style>
+:root {
+  --bg: #f6f2ea;
+  --bg-soft: #efe9de;
+  --card: #fffdf8;
+  --ink: #1f2328;
+  --ink-soft: #5b6168;
+  --line: #d9d1c3;
+  --accent: #0f766e;
+  --accent-2: #b45309;
+  --accent-soft: #d9f0ec;
+  --code-bg: #22262b;
+  --code-ink: #e9e2d6;
+  --shadow: 0 1px 2px rgba(31,35,40,.05), 0 8px 28px rgba(31,35,40,.06);
+  --radius: 14px;
+}
+[data-theme="dark"] {
+  --bg: #0f1115;
+  --bg-soft: #151922;
+  --card: #161b22;
+  --ink: #e6e1d8;
+  --ink-soft: #a9b0b8;
+  --line: #2a303a;
+  --accent: #5eead4;
+  --accent-2: #fbbf24;
+  --accent-soft: #10312e;
+  --code-bg: #0b0e13;
+  --code-ink: #e6e1d8;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 36px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--accent-soft), transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  font-family: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.85;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre, .mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+#progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  z-index: 100; transition: width .1s linear;
+}
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; }
+aside {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  padding: 28px 18px 40px 26px; border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.brand-mark {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), #115e59); color: #fff;
+  font-weight: 800; font-size: 17px; letter-spacing: -.5px;
+}
+.brand-text { font-weight: 750; font-size: 15px; line-height: 1.3; }
+.brand-sub { display: block; color: var(--ink-soft); font-size: 11.5px; font-weight: 400; margin-top: 2px; }
+.side-label {
+  margin: 20px 0 8px; font-size: 11px; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--ink-soft); font-weight: 700;
+}
+.toc { font-size: 13.2px; line-height: 1.55; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc ul ul { margin-left: 10px; border-left: 1px solid var(--line); padding-left: 8px; }
+.toc li { margin: 3px 0; }
+.toc a { color: var(--ink-soft); display: block; padding: 3px 7px; border-radius: 7px; }
+.toc a:hover { color: var(--ink); background: var(--bg-soft); text-decoration: none; }
+.toc a.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.side-files { display: grid; gap: 6px; }
+.side-files a {
+  font-size: 12.4px; color: var(--ink-soft); padding: 6px 8px; border-radius: 8px;
+  border: 1px solid transparent;
+}
+.side-files a:hover { border-color: var(--line); background: var(--card); color: var(--ink); text-decoration: none; }
+main { padding: 34px 46px 90px; min-width: 0; }
+.hero {
+  background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  padding: 34px 38px 28px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+}
+.hero::after {
+  content: ""; position: absolute; right: -80px; top: -100px; width: 280px; height: 280px;
+  border-radius: 50%; background: radial-gradient(circle, var(--accent-soft), transparent 70%);
+  pointer-events: none;
+}
+.kicker { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.hero h1 { margin: 8px 0 10px; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.25; letter-spacing: -.02em; }
+.nowrap { white-space: nowrap; }
+.hero p { margin: 0; color: var(--ink-soft); max-width: 760px; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chip {
+  font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--ink-soft); background: var(--bg-soft);
+}
+.notice {
+  margin: 22px 0 0; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 30%, var(--line));
+  background: color-mix(in srgb, var(--accent-2) 7%, var(--card));
+  color: var(--ink-soft); font-size: 13.5px; line-height: 1.7;
+}
+.files-section { margin-top: 26px; }
+.files-section h2 { font-size: 15px; margin: 0 0 12px; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+.file-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto;
+  min-width: 0;
+  column-gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--line); color: var(--ink);
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.file-card:hover { transform: translateY(-1px); border-color: var(--accent); box-shadow: var(--shadow); text-decoration: none; }
+.file-ext {
+  grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 10.5px; font-weight: 800;
+  background: var(--accent-soft); color: var(--accent); text-transform: uppercase;
+}
+.file-title { font-size: 13.5px; font-weight: 700; }
+.file-desc { font-size: 11.8px; color: var(--ink-soft); line-height: 1.45; grid-column: 2; overflow-wrap: anywhere; }
+.file-name { font-size: 10.8px; color: var(--ink-soft); grid-column: 2; opacity: .75; }
+article { margin-top: 34px; min-width: 0; }
+article h1 { font-size: 30px; margin: 46px 0 14px; letter-spacing: -.02em; }
+article h2 {
+  font-size: 24px; margin: 52px 0 14px; padding-top: 12px; letter-spacing: -.015em;
+  border-top: 1px solid var(--line);
+}
+article h3 { font-size: 18.5px; margin: 30px 0 10px; }
+article h4 { font-size: 16px; margin: 22px 0 8px; }
+article p { margin: 0 0 14px; }
+article ul, article ol { padding-left: 22px; margin: 0 0 16px; }
+article li { margin: 5px 0; }
+article blockquote {
+  margin: 18px 0; padding: 14px 18px; border-left: 4px solid var(--accent);
+  background: var(--bg-soft); border-radius: 0 10px 10px 0; color: var(--ink-soft);
+}
+article blockquote p:last-child { margin-bottom: 0; }
+.table-wrap {
+  overflow-x: auto; margin: 18px 0 22px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--card);
+  -webkit-overflow-scrolling: touch;
+}
+article table {
+  width: 100%; min-width: 520px; border-collapse: collapse; margin: 0; font-size: 14px;
+  background: var(--card);
+}
+article thead th { background: var(--bg-soft); text-align: left; font-weight: 700; }
+article th, article td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+article tr:last-child td { border-bottom: none; }
+article code {
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg-soft));
+  color: color-mix(in srgb, var(--accent) 72%, var(--ink));
+  padding: 1px 5px; border-radius: 5px; font-size: .88em;
+  overflow-wrap: anywhere;
+}
+article pre code { overflow-wrap: normal; }
+article pre {
+  position: relative; background: var(--code-bg); color: var(--code-ink);
+  padding: 16px 18px; border-radius: 12px; overflow-x: auto; line-height: 1.6;
+  font-size: 13px; box-shadow: var(--shadow); margin: 18px 0 22px;
+}
+article pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+.copy-btn {
+  position: absolute; top: 8px; right: 8px; border: 1px solid #3a414b;
+  background: #2b3139; color: #c9d1d9; border-radius: 7px; padding: 3px 8px;
+  font-size: 11px; cursor: pointer; opacity: 0; transition: opacity .15s ease;
+}
+pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { background: #363d46; }
+article hr { border: none; border-top: 1px solid var(--line); margin: 34px 0; }
+.theme-toggle {
+  position: fixed; right: 18px; bottom: 18px; z-index: 90;
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); box-shadow: var(--shadow);
+  cursor: pointer; font-size: 17px;
+}
+.to-top {
+  position: fixed; right: 18px; bottom: 70px; z-index: 90;
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); box-shadow: var(--shadow);
+  cursor: pointer; font-size: 16px; opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}
+.to-top.show { opacity: 1; pointer-events: auto; }
+.menu-btn { display: none; }
+footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 12.5px; }
+@media (max-width: 520px) { .nowrap { white-space: normal; } }
+@media (max-width: 980px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  aside {
+    position: fixed; inset: 0 auto 0 0; width: 300px; z-index: 80;
+    transform: translateX(-105%); transition: transform .2s ease; background: var(--bg);
+  }
+  aside.open { transform: translateX(0); box-shadow: var(--shadow); }
+  main { padding: 22px 18px 80px; }
+  .hero { padding: 24px 20px; }
+  .menu-btn {
+    display: grid; place-items: center; position: fixed; left: 14px; bottom: 18px; z-index: 90;
+    width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); box-shadow: var(--shadow); cursor: pointer;
+  }
+}
+@media print {
+  aside, .theme-toggle, .to-top, .menu-btn, #progress, .files-section { display: none; }
+  .layout { display: block; }
+  main { padding: 0; }
+  .hero { box-shadow: none; }
+  article pre { white-space: pre-wrap; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<button class="menu-btn" id="menuBtn" aria-label="目录">☰</button>
+<div class="layout">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">GL</div>
+      <div class="brand-text">GhostLock 实战汇总<span class="brand-sub">三台锁 BL 设备 · 总论 + 分论</span></div>
+    </div>
+    <div class="side-label">目录</div>
+    <div class="toc">
+<ul>
+<li><a href="#总论">总论</a><ul>
+<li><a href="#0-三台设备的结论">0. 三台设备的结论</a></li>
+<li><a href="#1-ghostlock-三分钟看懂">1. GhostLock 三分钟看懂</a><ul>
+<li><a href="#11-先解释几个词">1.1 先解释几个词</a></li>
+<li><a href="#12-漏洞本体">1.2 漏洞本体</a></li>
+<li><a href="#13-为什么能变成任意写">1.3 为什么能变成“任意写”</a></li>
+<li><a href="#14-真正的难点栈回收">1.4 真正的难点：栈回收</a></li>
+<li><a href="#15-pselect-的栈布局">1.5 pselect 的栈布局</a></li>
+</ul>
+</li>
+<li><a href="#2-通用攻击流程">2. 通用攻击流程</a><ul>
+<li><a href="#21-第一步只读指纹">2.1 第一步：只读指纹</a></li>
+<li><a href="#22-第二步拿到内核镜像和符号">2.2 第二步：拿到内核镜像和符号</a></li>
+<li><a href="#23-第三步算-pselect-位移选回收路线">2.3 第三步：算 pselect 位移，选回收路线</a></li>
+<li><a href="#24-第四步泄漏-kaslr">2.4 第四步：泄漏 KASLR</a></li>
+<li><a href="#25-第五步构造写原语">2.5 第五步：构造写原语</a></li>
+<li><a href="#26-第六步落地-root">2.6 第六步：落地 root</a></li>
+<li><a href="#27-第七步selinux-和后续服务">2.7 第七步：SELinux 和后续服务</a></li>
+</ul>
+</li>
+<li><a href="#3-selinux-的四种处理方式">3. SELinux 的四种处理方式</a><ul>
+<li><a href="#31-方式-a内核模块-permissive_mapv30-pro">3.1 方式 A：内核模块 + permissive_map（V30 Pro）</a></li>
+<li><a href="#32-方式-b直接改-permissive_map没有模块时">3.2 方式 B：直接改 permissive_map（没有模块时）</a></li>
+<li><a href="#33-方式-c保留-initialized-的-enforcing-叶写redmi">3.3 方式 C：保留 initialized 的 enforcing 叶写（Redmi）</a></li>
+<li><a href="#34-方式-dinitialized0-窗口x30-max">3.4 方式 D：initialized=0 窗口（X30 Max）</a></li>
+<li><a href="#35-怎么验收-permissive">3.5 怎么验收 permissive</a></li>
+</ul>
+</li>
+<li><a href="#4-三机方案对比总表">4. 三机方案对比总表</a></li>
+<li><a href="#5-移植到新设备的检查清单">5. 移植到新设备的检查清单</a><ul>
+<li><a href="#51-漏洞与内核">5.1 漏洞与内核</a></li>
+<li><a href="#52-入口与符号">5.2 入口与符号</a></li>
+<li><a href="#53-写原语">5.3 写原语</a></li>
+<li><a href="#54-selinux">5.4 SELinux</a></li>
+<li><a href="#55-稳定性与运维">5.5 稳定性与运维</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><a href="#分论">分论</a><ul>
+<li><a href="#6-案例一荣耀-v30-pro麒麟-990-51043">6. 案例一：荣耀 V30 Pro（麒麟 990 / 5.10.43）</a><ul>
+<li><a href="#61-设备与约束">6.1 设备与约束</a></li>
+<li><a href="#62-方案总览">6.2 方案总览</a></li>
+<li><a href="#63-写原语与-page-cred">6.3 写原语与 page-cred</a></li>
+<li><a href="#64-hkip真正会导致重启的东西">6.4 HKIP：真正会导致重启的东西</a></li>
+<li><a href="#65-permissive_map-模块">6.5 permissive_map 模块</a></li>
+<li><a href="#66-关键地址与偏移">6.6 关键地址与偏移</a></li>
+<li><a href="#67-host-侧自动化">6.7 host 侧自动化</a></li>
+<li><a href="#68-结果与遗留">6.8 结果与遗留</a></li>
+</ul>
+</li>
+<li><a href="#7-案例二荣耀-x30-max天玑-900-414186">7. 案例二：荣耀 X30 Max（天玑 900 / 4.14.186）</a><ul>
+<li><a href="#71-设备与约束">7.1 设备与约束</a></li>
+<li><a href="#72-第一阶段按-v30-pro-的-pselect-路线做分析">7.2 第一阶段：按 V30 Pro 的 pselect 路线做分析</a></li>
+<li><a href="#73-第二阶段stamp_ring-路线">7.3 第二阶段：stamp_ring 路线</a></li>
+<li><a href="#74-为什么-framework-会死">7.4 为什么 framework 会死</a></li>
+<li><a href="#75-关键地址">7.5 关键地址</a></li>
+<li><a href="#76-自动化与运维">7.6 自动化与运维</a></li>
+<li><a href="#77-结果与遗留">7.7 结果与遗留</a></li>
+</ul>
+</li>
+<li><a href="#8-案例三redmi-13c-5gmt6835-515194">8. 案例三：Redmi 13C 5G（mt6835 / 5.15.194）</a><ul>
+<li><a href="#81-机型纠正">8.1 机型纠正</a></li>
+<li><a href="#82-设备与约束">8.2 设备与约束</a></li>
+<li><a href="#83-路线lsprivilege-tcp_zerocopy">8.3 路线：LSPrivilege + tcp_zerocopy</a></li>
+<li><a href="#84-loophole-b-和写原语">8.4 Loophole B 和写原语</a></li>
+<li><a href="#85-w1-w2-与稳定性">8.5 W1 / W2 与稳定性</a></li>
+<li><a href="#86-稳定性工程">8.6 稳定性工程</a></li>
+<li><a href="#87-host-侧">8.7 host 侧</a></li>
+<li><a href="#88-结果与遗留">8.8 结果与遗留</a></li>
+</ul>
+</li>
+<li><a href="#9-三条路线的横向比较与选择建议">9. 三条路线的横向比较与选择建议</a><ul>
+<li><a href="#91-怎么选">9.1 怎么选</a></li>
+<li><a href="#92-共同的成功条件">9.2 共同的成功条件</a></li>
+</ul>
+</li>
+<li><a href="#10-从零推导三次-session-的关键转折">10. 从零推导：三次 session 的关键转折</a><ul>
+<li><a href="#101-v30-pro先把写语义钉死再谈-root">10.1 V30 Pro：先把写语义钉死，再谈 root</a></li>
+<li><a href="#102-x30-max计划走-pselect实际走了另一条路">10.2 X30 Max：计划走 pselect，实际走了另一条路</a></li>
+<li><a href="#103-redmi把概率问题变成工程问题">10.3 Redmi：把概率问题变成工程问题</a></li>
+</ul>
+</li>
+<li><a href="#11-风险红线与运维">11. 风险、红线与运维</a><ul>
+<li><a href="#111-绝对不要做的事">11.1 绝对不要做的事</a></li>
+<li><a href="#112-崩溃恢复">11.2 崩溃恢复</a></li>
+<li><a href="#113-ota">11.3 OTA</a></li>
+<li><a href="#114-隐私">11.4 隐私</a></li>
+</ul>
+</li>
+<li><a href="#12-附件清单">12. 附件清单</a></li>
+<li><a href="#附录-a术语表">附录 A：术语表</a></li>
+<li><a href="#附录-b常见错误对照">附录 B：常见错误对照</a></li>
+<li><a href="#附录-c一句话总结">附录 C：一句话总结</a></li>
+</ul>
+</li>
+</ul>
+</div>
+
+    <div class="side-label">附件</div>
+    <div class="side-files">
+      <a href="files/01-fingerprint.sh" target="_blank" rel="noopener">01-fingerprint.sh</a><a href="files/02-pselect_shift.py" target="_blank" rel="noopener">02-pselect_shift.py</a><a href="files/03-img_offsets.py" target="_blank" rel="noopener">03-img_offsets.py</a><a href="files/04-permissive_map.c" target="_blank" rel="noopener">04-permissive_map.c</a><a href="files/05-root_daemon.c" target="_blank" rel="noopener">05-root_daemon.c</a><a href="files/06-su_client.c" target="_blank" rel="noopener">06-su_client.c</a><a href="files/07-keeper.sh" target="_blank" rel="noopener">07-keeper.sh</a><a href="files/08-on-device-services.sh" target="_blank" rel="noopener">08-on-device-services.sh</a><a href="files/09-CHECKLIST.md" target="_blank" rel="noopener">09-CHECKLIST.md</a>
+    </div>
+  </aside>
+
+  <main>
+    <section class="hero">
+      <div class="kicker">RAM-only Kernel Exploitation Notes</div>
+      <h1>锁死 Bootloader 手机的内存提权：<span class="nowrap">GhostLock 三例实战汇总</span></h1>
+      <p>荣耀 V30 Pro、荣耀 X30 Max、Redmi 13C 5G。同一个 futex PI 漏洞，三种载体、三种 SELinux 方案、三种稳定性取舍。本文按“总论 → 分论 → 附录”组织，附件是可复用的脚本和代码骨架。</p>
+      <div class="hero-meta">
+        <span class="chip">CVE-2026-43499</span>
+        <span class="chip">V30 Pro · 5.10.43</span>
+        <span class="chip">X30 Max · 4.14.186</span>
+        <span class="chip">Redmi 13C 5G · 5.15.194</span>
+        <span class="chip">仅限自有 / 授权设备</span>
+      </div>
+      <div class="notice">
+        <strong>先看风险。</strong>内核提权实验可能触发 panic、重启、数据损坏，极端情况下变砖。不要写系统分区、不要刷 vbmeta、不要装 Magisk/KernelSU。所有序列号、IP、域名、密钥在本文中均已脱敏；你自己发布前也要做同样处理。
+      </div>
+    </section>
+
+    <section class="files-section">
+      <h2>附件下载</h2>
+      <div class="file-grid">
+        <a class="file-card" href="files/01-fingerprint.sh" target="_blank" rel="noopener"><span class="file-ext">sh</span><span class="file-title">只读指纹采集</span><span class="file-desc">内核、配置、SELinux、ashmem、perf、kallsyms、块设备</span><span class="file-name">01-fingerprint.sh</span></a>
+<a class="file-card" href="files/02-pselect_shift.py" target="_blank" rel="noopener"><span class="file-ext">py</span><span class="file-title">pselect 位移计算</span><span class="file-desc">从 vmlinux 反汇编算 waiter 与 fd_set 的相对位移</span><span class="file-name">02-pselect_shift.py</span></a>
+<a class="file-card" href="files/03-img_offsets.py" target="_blank" rel="noopener"><span class="file-ext">py</span><span class="file-title">符号偏移提取</span><span class="file-desc">System.map + 重定位表，输出 random_table 条目</span><span class="file-name">03-img_offsets.py</span></a>
+<a class="file-card" href="files/04-permissive_map.c" target="_blank" rel="noopener"><span class="file-ext">c</span><span class="file-title">permissive_map 模块</span><span class="file-desc">hkip 位图 + 策略副本 + 清 AVC 的最小示例</span><span class="file-name">04-permissive_map.c</span></a>
+<a class="file-card" href="files/05-root_daemon.c" target="_blank" rel="noopener"><span class="file-ext">c</span><span class="file-title">root 命令通道</span><span class="file-desc">uid 0 daemon，抽象 socket，SO_PEERCRED 授权</span><span class="file-name">05-root_daemon.c</span></a>
+<a class="file-card" href="files/06-su_client.c" target="_blank" rel="noopener"><span class="file-ext">c</span><span class="file-title">su 客户端</span><span class="file-desc">连 daemon，双向转发 stdin/stdout</span><span class="file-name">06-su_client.c</span></a>
+<a class="file-card" href="files/07-keeper.sh" target="_blank" rel="noopener"><span class="file-ext">sh</span><span class="file-title">host keeper 模板</span><span class="file-desc">巡检、重打、服务拉起、OTA 关闭</span><span class="file-name">07-keeper.sh</span></a>
+<a class="file-card" href="files/08-on-device-services.sh" target="_blank" rel="noopener"><span class="file-ext">sh</span><span class="file-title">设备侧服务</span><span class="file-desc">chroot + dropbear + easytier + 路由规则</span><span class="file-name">08-on-device-services.sh</span></a>
+<a class="file-card" href="files/09-CHECKLIST.md" target="_blank" rel="noopener"><span class="file-ext">md</span><span class="file-title">移植检查清单</span><span class="file-desc">从指纹到发布前逐项确认</span><span class="file-name">09-CHECKLIST.md</span></a>
+      </div>
+    </section>
+
+    <article>
+      <blockquote>
+<p><strong>项目状态（2026-12-05）</strong>：荣耀 V30 Pro 已完整 root；Redmi 13C 5G（项目里旧称 Redmi 5C）基本完成；荣耀 X30 Max 仍是 WIP。</p>
+<p>面向已经有一台 Bootloader 锁死、不能刷机、又想做本地安全研究的设备。
+本文汇总三台真实设备的完整过程：荣耀 V30 Pro、荣耀 X30 Max、Redmi 13C 5G（项目里旧称 Redmi 5C）。
+这里不提供“一键 root 工具”，重点是把从零推导的方法、每台设备的取舍、可复用的脚本和踩过的坑讲清楚，方便你为自己的设备重做一遍。</p>
+<p><strong>适用边界</strong>：仅用于你自己的设备，或已获得明确授权的测试设备。内核提权实验可能触发 panic、重启、数据损坏，极端情况下变砖。所有操作先备份，先想清楚恢复路径。</p>
+<p><strong>隐私说明</strong>：本文和附件中的序列号、IP、个人/内网域名、密钥、网络名一律用占位符或省略；文中出现的厂商固件 CDN 域名是公开技术信息。不要把你自己的设备标识、内网地址、私钥贴到公开仓库。</p>
+</blockquote>
+<hr />
+<h1 id="总论">总论</h1>
+<h2 id="0-三台设备的结论">0. 三台设备的结论</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>设备</th>
+<th>状态</th>
+<th>平台 / 内核</th>
+<th>最终结果</th>
+<th>主要路线</th>
+<th>稳定性</th>
+<th>值得参考的部分</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>荣耀 V30 Pro</td>
+<td><strong>完整 root</strong></td>
+<td>麒麟 990 / 5.10.43 / HarmonyOS 4.2</td>
+<td>uid 0 + init 域 victim + shell 域 REPL + SELinux permissive</td>
+<td>GhostLock + pselect 栈回收 + 页内凭据（page-cred）+ v30fix 模块 permissive_map</td>
+<td>每次重启由 host 自动重打；修掉 hkip 位图后连续 3 小时以上稳定</td>
+<td>华为 hkip 绕过、模块加载、page-cred</td>
+</tr>
+<tr>
+<td>荣耀 X30 Max</td>
+<td><strong>WIP</strong></td>
+<td>天玑 900 / 4.14.186 / Android 11</td>
+<td>root daemon：uid 0 + kernel 域 + 全 caps；SELinux 仍 Enforcing；framework 死亡，设备当无头服务器</td>
+<td>GhostLock 的 sched_setattr PI 写原语 + initialized=0 窗口 + oops 取 task + graft init_cred</td>
+<td>1 小时以上稳定；开机依赖 host；还不能当日常手机</td>
+<td>无源码/boot.img 逆向、窗口取 task、initialized=0 的代价</td>
+</tr>
+<tr>
+<td>Redmi 13C 5G</td>
+<td><strong>基本完成</strong></td>
+<td>mt6835 / 5.15.194 / Android 15</td>
+<td>uid 0 + kernel 域 REPL + SELinux permissive</td>
+<td>GhostLock + tcp_zerocopy 栈回收 + W1/W2 + 保留 initialized 的 enforcing 叶写</td>
+<td>1 小时判据 PASS；重新 root 约 8% 概率 panic，残余问题未归零</td>
+<td>现代 5.15、tcp zerocopy、稳定性工程</td>
+</tr>
+</tbody>
+</table></div>
+<p>这三台设备的共同点：Bootloader 都锁死，系统分区不能碰，root 只能在内存里完成，重启即失效。它们用的是同一个漏洞 GhostLock（CVE-2026-43499），但“把漏洞变成可用的写原语”和“拿到 root 后怎么活下来”走了三条不同的路。</p>
+<p>“全血 root”在本文里的定义：拿到 uid 0，能派生交互 shell，SELinux 放行到能正常用的程度，并且稳定运行至少 1 小时不重启、不丢 root。只拿到一个 uid 0 进程、几分钟就崩的，算半成品。</p>
+<hr />
+<h2 id="1-ghostlock-三分钟看懂">1. GhostLock 三分钟看懂</h2>
+<h3 id="11-先解释几个词">1.1 先解释几个词</h3>
+<ul>
+<li><strong>futex</strong>：Linux 上实现锁和条件变量的系统调用。用户态程序等一把锁时，会调用 <code>futex</code> 让内核把自己挂起。</li>
+<li><strong>PI</strong>：优先级继承（Priority Inheritance）。高优先级线程等一把被低优先级线程持有的锁时，内核临时提高持有者的优先级，避免“优先级反转”。PI 相关的锁叫 rt_mutex。</li>
+<li><strong>waiter</strong>：线程等锁时，内核在这个线程的内核栈上放一个结构体 <code>rt_mutex_waiter</code>，把它挂进锁的等待队列。线程栈是复用的，函数返回后这块内存会被下一次系统调用覆盖。</li>
+<li><strong>rbtree</strong>：红黑树。内核用红黑树管理等待者，每个 waiter 里有 <code>tree_entry</code> 和 <code>pi_tree_entry</code> 两组树节点。</li>
+<li><strong>KASLR</strong>：内核地址随机化。每次开机内核加载地址不同，exploit 要先把这个偏移（slide）算出来。</li>
+<li><strong>physmap / direct map</strong>：内核把全部物理内存线性映射到一段虚拟地址。数据符号可以通过“链接地址 + 固定偏移”换算出物理页别名，不依赖 KASLR。</li>
+<li><strong>CFI</strong>：控制流完整性。它检查间接调用的目标是否合法。GhostLock 只改数据，不劫持控制流，所以 CFI 不是硬墙。</li>
+<li><strong>SELinux</strong>：Android 的强制访问控制。uid 0 只绕过 DAC，绕不过 SELinux；拿到 root 后通常还要让 SELinux 放行。</li>
+<li><strong>页凭据（page-cred）</strong>：exploit 控制一页内存，在里面伪造一份 <code>struct cred</code>（内核记录 uid、gid、能力位的结构），再把当前进程的 <code>cred</code> 指针换成指向这一页。进程就成了 uid 0。</li>
+</ul>
+<h3 id="12-漏洞本体">1.2 漏洞本体</h3>
+<p><code>kernel/locking/rtmutex.c</code> 里的 <code>remove_waiter()</code> 原本是给“线程自己等锁失败后回滚”写的，所以它清理的是 <code>current</code>（当前线程）的 <code>pi_blocked_on</code>。但 <code>FUTEX_CMP_REQUEUE_PI</code> 会借这个函数替<strong>另一个正在睡眠的线程</strong>回滚。结果：</p>
+<ul>
+<li>发起 requeue 的线程的 <code>pi_blocked_on</code> 被清掉；</li>
+<li>真正等待的线程的 <code>pi_blocked_on</code> 还挂着，指向它自己内核栈上那个 waiter；</li>
+<li>等待线程超时返回，栈帧回收，waiter 所在的内存被下一次系统调用复用；</li>
+<li>之后任何一次优先级链遍历（例如对这个线程调用 <code>sched_setattr()</code>）都会顺着野指针走，把复用的栈内容当成红黑树节点。</li>
+</ul>
+<p>时间线：这个 bug 2011 年就引入了（2.6.39）；修复补丁 2026 年 4 月进上游，5 月进 stable；2026 年 7 月公开分析和 PoC。2024 年之前构建的固件基本都带洞。</p>
+<h3 id="13-为什么能变成任意写">1.3 为什么能变成“任意写”</h3>
+<p>伪造的 waiter 被红黑树操作当成合法节点。<code>rb_erase</code> 在删除节点时会做两件事：</p>
+<ol>
+<li>主写：<code>*(P + 8) = rb_right</code></li>
+<li>侧写：<code>*(rb_right) = P</code></li>
+</ol>
+<p>P 是伪造节点的父指针，<code>rb_right</code> 是伪造节点的右子指针。攻击者控制这两个值，就能对内核地址做 8 字节写，或者写一个内核指针。侧写无法避免，所以选目标时要让侧写落在自己控制的内存里，或者落在一个无害的位置。</p>
+<p><code>rb_right = 0</code> 时是干净的零写，没有侧写。很多“关 SELinux”“清标志位”的操作只需要零写。</p>
+<h3 id="14-真正的难点栈回收">1.4 真正的难点：栈回收</h3>
+<p>漏洞本身只负责留下一个悬空的 waiter。要让它变成可用的写原语，还得让“下一次系统调用”的栈缓冲区刚好覆盖 waiter 所在的位置。这个覆盖动作叫 <strong>reclaim（回收）</strong>，执行覆盖的系统调用叫 <strong>carrier（载体）</strong>。</p>
+<p>三种常见的载体：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>载体</th>
+<th>原理</th>
+<th>典型位移</th>
+<th>难点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pselect</code> / <code>select</code></td>
+<td><code>core_sys_select</code> 会把 <code>fd_set</code> 位图拷到内核栈</td>
+<td>V30 Pro = 6，X30 Max = 14</td>
+<td>位图能编码的值有限；位移太大时要用 res-encode</td>
+</tr>
+<tr>
+<td><code>tcp_zerocopy_receive</code></td>
+<td><code>getsockopt(TCP_ZEROCOPY_RECEIVE)</code> 把用户结构体拷到 <code>do_tcp_getsockopt</code> 的栈帧</td>
+<td>Redmi 的静态几何差 0xb8</td>
+<td>帧深度和寄存器保存区会覆盖 waiter 的不同字段；有时存在未建模的 0xb0 帧</td>
+</tr>
+<tr>
+<td>multicast group filter</td>
+<td><code>setsockopt</code> 的组播过滤结构体拷到栈上</td>
+<td>各机型不同</td>
+<td>缓冲区通常只有 264 字节，常常差 8 字节够不到</td>
+</tr>
+</tbody>
+</table></div>
+<p>位移 = <code>(waiter 地址 - carrier 缓冲区第 0 个字地址) / 8</code>。位移决定了 waiter 的 10 个字分别落在 <code>fd_set</code> 的哪一段，也决定了能不能把想要的值编码进去。</p>
+<h3 id="15-pselect-的栈布局">1.5 pselect 的栈布局</h3>
+<p><code>pselect</code> 在内核栈上有 6 组 <code>fd_set</code>，每组 5 个 64 位字，共 30 个字：</p>
+<pre><code>输入位图（用户提供）        输出位图（内核回写）
+in    0 .. 4              res_in   15 .. 19
+out   5 .. 9              res_out  20 .. 24
+ex   10 .. 14             res_ex   25 .. 29
+</code></pre>
+<p>waiter 的 10 个字是：</p>
+<pre><code>0  rb_parent_color
+1  rb_right
+2  rb_left
+3  pi_tree_entry.rb_parent_color
+4  pi_tree_entry.rb_right
+5  pi_tree_entry.rb_left
+6  task
+7  lock
+8  prio
+9  deadline
+</code></pre>
+<ul>
+<li>输入位图是全局字 0–14，共 15 个字；waiter 有 10 个字，落在 <code>shift</code> 到 <code>shift+9</code>。</li>
+<li>位移 ≤ 5 时，waiter 全落在输入位图里，可以直接写任意值（受 fd 位图语义限制）。</li>
+<li>位移 6–7 时，只有最后的 <code>prio</code> / <code>deadline</code> 落到 <code>res_in</code>（全局字 15–16）。这两个字本来就要求 0，所以可以不编码；V30 Pro 的 shift=6 就是这样。</li>
+<li>位移 8 以上，会有更多字落到 <code>res_in</code> / <code>res_out</code>。内核只会把“就绪的 fd”对应的位写 1，所以要预先安排每个 fd 的可读/可写状态，把想要的值“编码”成结果位图。这叫 <strong>res-encode</strong>。</li>
+<li><code>res_ex</code> 段（25–29）内核不会写非零值，只能承载“值恰好为 0”的字。</li>
+<li>可行性经验：位移 0–15 可行，16–17 勉强，18 以上不行（<code>lock</code> 会落进 <code>res_ex</code>，而 <code>lock</code> 必须非 0）。</li>
+</ul>
+<hr />
+<h2 id="2-通用攻击流程">2. 通用攻击流程</h2>
+<p>这一节是从三台设备的推导过程里抽出来的。拿到一台新设备，按顺序走。</p>
+<h3 id="21-第一步只读指纹">2.1 第一步：只读指纹</h3>
+<p>先回答“这台机器有没有前提”。要采集：</p>
+<ul>
+<li><code>uname -a</code>、<code>/proc/version</code>：内核版本、编译器版本、构建日期。</li>
+<li><code>/proc/config.gz</code>：<code>FUTEX_PI</code>、<code>RT_MUTEXES</code>、<code>KALLSYMS</code>、<code>KALLSYMS_ALL</code>、<code>DEBUG_INFO_BTF</code>、<code>LTO</code>、<code>CFI_CLANG</code>、<code>CFI_PERMISSIVE</code>、<code>RANDOMIZE_BASE</code>、<code>VMAP_STACK</code>、<code>RANDOMIZE_KSTACK_OFFSET</code>、<code>MODULE_SIG</code>、<code>MODULE_SIG_FORCE</code>、<code>USER_NS</code>、<code>ASHMEM</code>、<code>CONFIGFS_FS</code>、<code>SECURITY_SELINUX_DEVELOP</code>。</li>
+<li>启动属性：<code>ro.boot.verifiedbootstate</code>、<code>ro.boot.flash.locked</code>、<code>ro.boot.vbmeta.device_state</code>。</li>
+<li>SELinux：<code>getenforce</code>、<code>/sys/fs/selinux/policyvers</code>、<code>/sys/fs/selinux/enforce</code>。</li>
+<li>设备节点：<code>/dev/ashmem*</code> 能否以读写方式打开，<code>/dev/binder</code>、<code>/dev/mali0</code>、<code>/dev/kgsl</code> 等。</li>
+<li>内核可读性：<code>/proc/kallsyms</code>、<code>/proc/cmdline</code>、<code>/proc/iomem</code>、<code>/proc/buddyinfo</code>、<code>dmesg</code>、<code>/proc/vmallocinfo</code>。</li>
+<li>性能开关：<code>perf_event_paranoid</code>、<code>kptr_restrict</code>、<code>dmesg_restrict</code>、<code>unprivileged_bpf_disabled</code>。</li>
+<li>块设备：<code>/dev/block/by-name/boot</code> 能否读；能不能拿到 <code>boot.img</code>。</li>
+</ul>
+<p>附件 <code>01-fingerprint.sh</code> 是一个只读采集脚本，按需改设备路径。</p>
+<p>这一步的结论通常是三种：</p>
+<ol>
+<li>洞在，前提齐，可以继续；</li>
+<li>洞在，但缺关键入口（比如没有可写的 ashmem、没有 perf、拿不到内核镜像），要换路线；</li>
+<li>洞已经被补，或者内核版本已经过了修复点，放弃。</li>
+</ol>
+<h3 id="22-第二步拿到内核镜像和符号">2.2 第二步：拿到内核镜像和符号</h3>
+<p>root 前读不到 <code>/proc/kallsyms</code>，所以符号和偏移要从镜像里离线拿。三个来源，按优先级：</p>
+<ol>
+<li><strong>官方开源内核源码</strong>：能编译出带 DWARF 的 <code>vmlinux</code>，结构体偏移最准。缺点是链接布局和出货镜像可能不同，绝对地址不能直接用。</li>
+<li><strong>OTA 里的 <code>boot.img</code> / <code>vendor_boot.img</code></strong>：和运行内核同源，最权威。<code>boot.img</code> 里有压缩内核；<code>vendor_boot.img</code> 里可能有物理加载地址。</li>
+<li><strong>设备上能读到的 <code>/proc/kallsyms</code></strong>（如果有 root 或权限没关）：直接拿运行时符号，最省事。</li>
+</ol>
+<h4 id="为什么必须是当前构建的-bootimg">为什么必须是“当前构建”的 boot.img</h4>
+<p>内核符号的相对偏移、栈帧大小、内联决策都跟构建绑定。同型号、不同 OTA 版本也可能不同。必须满足：</p>
+<ul>
+<li>从 <code>boot.img</code> 解出的内核里，<code>Linux version ...</code> 这一行和设备的 <code>uname -r</code> <strong>逐字符一致</strong>。</li>
+<li><code>linux_banner</code> 的构建日期、编译器版本对得上。</li>
+<li>有条件时再对一遍 <code>_text</code> 附近几个函数的字节或符号顺序。</li>
+</ul>
+<p>自编内核只能给结构体偏移和“近似”的栈布局。厂商没公开源码的驱动会改变链接顺序，绝对地址不能用。Redmi 项目就踩过这个坑：设备自动从 5.15.167 升到 5.15.194，之前按 5.15.167 算的帧大小全部作废，只能重新拉当前版本的 <code>boot.img</code>。</p>
+<h4 id="四条获取路线">四条获取路线</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路线</th>
+<th>做法</th>
+<th>适用与代价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0. 设备直接读</td>
+<td><code>adb exec-out dd if=/dev/block/by-name/boot</code>，或读 <code>boot_a</code> / <code>boot_b</code></td>
+<td>最省事，但用户版系统上块设备通常是 <code>0600 root:root</code>，shell 读不了。三台设备全部失败</td>
+</tr>
+<tr>
+<td>1. 官方 OTA 查询</td>
+<td>用厂商 PC 助手或开源协议工具，带真机身份查更新，拿 <code>components[].url</code></td>
+<td>最准确。需要手机在场、能拿到设备绑定的 token；服务器会强校验，PC 伪造不了</td>
+</tr>
+<tr>
+<td>2. 抓包拿下载 URL</td>
+<td>手机走 HTTP 代理检查更新，代理日志里拿完整 URL，再在 PC 上下载</td>
+<td>不需要 root。厂商可能只回“已是最新”，要改版本号重放；增量包和全量包要分清</td>
+</tr>
+<tr>
+<td>3. 第三方固件站</td>
+<td>东海、CFRoot、romdevelopers 等</td>
+<td>只有旧版本。用构建串、<code>uname -v</code>、kallsyms 顺序比对，一致才能当近似</td>
+</tr>
+<tr>
+<td>4. 厂商开源内核</td>
+<td>下载 OSS 包，按出货 config 重编</td>
+<td>只能给结构体偏移和近似布局；缺厂商驱动时链接顺序对不上</td>
+</tr>
+</tbody>
+</table></div>
+<p>拿到 OTA 包之后，最后一步都是解包：</p>
+<ul>
+<li>A/B 分区（小米、MTK 新机）：<code>payload.bin</code> → <code>payload-dumper-go -p boot payload.bin</code>。</li>
+<li>华为/荣耀旧格式：<code>UPDATE.APP</code> → <code>HuaweiUpdateExtractor</code> 或 <code>huawei_firmware_extractor.py</code>。</li>
+<li><code>boot.img</code> → 按 header 解出 kernel（gzip / LZ4 / xz / zstd）→ <code>vmlinux-to-elf</code> 恢复内嵌 kallsyms；有 BTF 的再用 <code>bpftool</code> / <code>pahole</code> 导结构偏移。</li>
+</ul>
+<h4 id="三台设备的实际门槛">三台设备的实际门槛</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>设备</th>
+<th>设备侧直接读</th>
+<th>实际走通的路</th>
+<th>主要坑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>荣耀 V30 Pro</td>
+<td>失败，块设备 0600</td>
+<td>手机 USB + HiSuite-For-Linux，真机 token 查 4.2.0.121 全量包</td>
+<td>无手机路线全死；第三方没有 5.10 内核；token 设备绑定，URL 不固定</td>
+</tr>
+<tr>
+<td>荣耀 X30 Max</td>
+<td>失败，<code>boot_a</code> / <code>boot_b</code> 0600</td>
+<td>手机设代理抓 OTA URL → 下载 <code>.219</code> 全量包 → <code>payload-dumper-go</code></td>
+<td>荣耀查询端点被地理限制；“最新完整包”实际是增量包；全量包要另找</td>
+</tr>
+<tr>
+<td>Redmi 13C 5G</td>
+<td>失败，块设备 0600</td>
+<td>小米边缘 CDN + HTTP Range，只拉 <code>boot</code> / <code>vendor_boot</code> / <code>init_boot</code> 三个分区</td>
+<td>主 CDN 对旧版本 403；<code>payload.bin</code> 是 STORED + ZIP64，要自己解析 manifest</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>V30 Pro（OXF-AN10 / 4.2.0.121 / 5.10.43）</strong></p>
+<p>无手机路线基本都堵死：</p>
+<ul>
+<li>Team MT / Firm Finder 数据库 2021 年停更，OXF 最新只到鸿蒙 2 的 4.14 内核。</li>
+<li><code>query.hicloud.com</code> 直查要真机 <code>updateToken</code>；拿一个确实存在的版本加假 token 去查，服务器照样回“无更新”。</li>
+<li>老 CDN 的 <code>pub_13</code> 路径、TDS <code>:8180</code> 路径全 404。</li>
+<li>第三方站点的“4.2.0.121”多是 Cert / OEMinfo / <code>.skb</code> 辅助文件，不是固件本体；AN00（V30 普通版）的包也不能直接给 AN10 用。</li>
+<li>Google Drive 镜像长期配额超限。</li>
+</ul>
+<p>实际走通的是 <strong>手机插 USB 一次 + HiSuite-For-Linux</strong>（C# 工具，需要 .NET SDK）：</p>
+<ol>
+<li><code>ota-versions</code> 读出当前 base / CUST / PRELOAD 三元组。</li>
+<li>用 <code>ota-target-check</code> 伪装成 4.2.0.120 去查 4.2.0.121，响应里的 <code>components[].url</code> 就是 <code>update_full_base.zip</code> 直链。</li>
+<li>下载约 5.3 GB 的 zip，解出 <code>UPDATE.APP</code>（约 6.3 GB），再用 <code>HuaweiUpdateExtractor</code> 提取 <code>boot.img</code> / kernel。</li>
+</ol>
+<p>协议细节：查询端点是 <code>query.hicloud.com/sp_ard_common/v2/CheckAndAuthorize.action</code>，80 明文端口也能用；<code>deviceId</code> / <code>updateToken</code> 由手机侧 HiSuite agent 签发（cmd453/454），和这台设备绑定，服务器强校验。<strong>下载 URL 是动态的，没有固定地址</strong>，所以别人拿不到你的链接，你也无法凭记忆重下。</p>
+<p>补充：</p>
+<ul>
+<li>官方 HiSuite 的“系统修复”会重刷手机，别用它取包。</li>
+<li>root 之后可以直接从 oeminfo 读 token，或把手机已经下到 <code>/data/update</code>、<code>/cache</code> 的包捞出来，不用再插电脑。</li>
+<li><code>UPDATE.APP</code> 里还有 HHEE 的 stage-2 密文，<code>boot.img</code> 里没有；只做内核偏移的话，<code>boot.img</code> + <code>vmlinux</code> 就够了。</li>
+</ul>
+<p><strong>X30 Max（KKG-AN70 / 5.0.0.219 / 4.14.186）</strong></p>
+<p>设备侧 <code>dd</code> 失败：<code>boot_a</code> → <code>sdc63</code>、<code>boot_b</code> → <code>sdc64</code>，节点都是 <code>0600</code>。官方开源内核能下，但 <code>CONFIG_MTK_COMBO</code> 对应的 connectivity 源码缺失，重编出来的链接顺序和出货镜像对不上，绝对偏移不能用。</p>
+<p>荣耀的 OTA 查询端点 <code>query.hihonorcloud.com</code> 从主机、Mac、新加坡代理都连不上（502 / SSL_ERROR_SYSCALL），实际可用的查询端点是 <code>update.platform.hihonorcloud.com</code>，固件 CDN <code>update-mobile.hihonorcdn.com</code> 可以直连。</p>
+<p>实际走通的是 <strong>手机设代理 + 抓 URL + PC 下载</strong>：</p>
+<ol>
+<li>Mac 上起一个记录请求行的 HTTP 代理，手机 <code>adb reverse</code> 到 Mac，再把全局 <code>http_proxy</code> 指过去。</li>
+<li>手机上点“检查更新”，代理日志里拿到带 token 的完整请求和包 URL。</li>
+<li>下载全量包，解 <code>payload.bin</code>，<code>payload-dumper-go -p boot payload.bin</code> 得到约 32 MB 的 <code>boot.img</code>，再 <code>unpack_bootimg.py</code> 解 kernel，<code>vmlinux-to-elf</code> 恢复符号。</li>
+</ol>
+<p>最大的坑是 <strong>“下载最新完整包”给的是增量包</strong>：405 MB，<code>payload.bin</code> 里 <code>boot</code> 标了 <code>(delta)</code>，需要 <code>.219</code> 的基准才能重建；<code>.221</code> 的增量对跑 <code>.219</code> 的机器没用。真正的全量包是 <code>update_full_combine.zip</code>（5,212,204,043 字节，<code>VERSION.mbn</code> = <code>KKG-AN70 5.0.0.219(C00E29R4P2)</code>），和运行版本逐字符对上。本次可用的直链是：</p>
+<pre><code class="language-text">http://update-mobile.hihonorcdn.com/TDS/data/files/p1/s15/G301/g173/v693928/f1/full/update_full_combine.zip
+</code></pre>
+<p>CDN 路径会过期，下载后以 <code>VERSION.mbn</code> 和运行版本比对为准。第三方站只有 <code>.149</code> / <code>.160</code>，且不要为了拿包去刷旧版，有防回滚。</p>
+<p><strong>Redmi 13C 5G（air / 2.0.210 / 5.15.194）</strong></p>
+<p>设备侧同样读不了：<code>/dev/block/by-name/boot</code> 不存在，<code>boot_a</code> → <code>sdc31</code>、<code>boot_b</code> → <code>sdc59</code>，节点 <code>0600</code>。</p>
+<p>小米主 CDN <code>bigota</code> / <code>hugeota</code> 对旧版本返回 403，但边缘节点 <code>cdnorg.d.miui.com</code> 还活着（206，支持 <code>Accept-Ranges</code>）；<code>bn.d.miui.com</code> 和新加坡 aliyuncs OSS 也可用。当前版本的包名是：</p>
+<pre><code class="language-text">https://cdnorg.d.miui.com/OS2.0.210.0.VGQCNXM/air-ota_full-OS2.0.210.0.VGQCNXM-user-15.0-44d4eb6359.zip
+</code></pre>
+<p>整包约 4.7 GB，但不用全下：</p>
+<ol>
+<li><code>payload.bin</code> 在 zip 里是 <strong>STORED（未压缩）+ ZIP64</strong>。</li>
+<li>解析 zip 中央目录，再解析 payload 的 <code>CrAU</code> manifest（protobuf：field 1 = 分区名，field 2 = data_offset，field 3 = data_length）。</li>
+<li>只对 <code>boot</code> / <code>vendor_boot</code> / <code>init_boot</code> 三个分区的数据段发 HTTP Range 请求，合计约 48 MB。</li>
+<li>按 manifest 的压缩类型做 XZ / BZ 解压，重建出三个 img。</li>
+</ol>
+<p>项目里用 <code>extract_partitions.py</code> 做了这件事，没有下载整包。校验方式：<code>boot.img</code> 里的 kernel 是 LZ4 legacy，解出 ARM64 Image 后，内核构建串 <code>5.15.194-android13-8-00019-gf4321180a397-ab15212794</code> 必须和设备 <code>uname -r</code> 逐字符一致。</p>
+<p>Redmi 的教训是 <strong>系统会自动更新</strong>：<code>ota_disable_automatic_update=1</code> 单独设了也拦不住 MIUI，必须把 <code>com.android.updater</code> 从 user 0 卸载；否则今天拉好的 <code>boot.img</code>，明天设备升了版本就对不上。</p>
+<p><code>extract_partitions.py</code>（Redmi 的 Range 提取）和 <code>unpack_bootimg.py</code>（X30 的 boot 解包）都是百来行 Python，不在附件里；逻辑就是上面列的几步，可以按同样思路自己写。</p>
+<p>拿到镜像之后，从里面提取：</p>
+<ul>
+<li><code>_text</code>、<code>init_task</code>、<code>init_cred</code>、<code>init_user_ns</code>、<code>selinux_state</code>、<code>security_hook_heads</code>、<code>kmalloc_caches</code>、<code>anon_pipe_buf_ops</code>、<code>ashmem_misc</code>、<code>ashmem_fops</code>、<code>configfs_*</code>、<code>nfulnl_logger</code>、<code>random_table</code>、<code>boot_id</code>。</li>
+<li>CFI 跳板：<code>.cfi_jt</code> 符号。函数指针要换成跳板地址，否则 CFI 会拦。</li>
+<li>结构体偏移：<code>task_struct</code> 的 <code>cred</code> / <code>real_cred</code> / <code>comm</code> / <code>pi_lock</code> / <code>pi_waiters</code> / <code>pi_top_task</code> / <code>pi_blocked_on</code>；<code>cred</code> 的 uid/gid/caps/security/user/user_ns；<code>selinux_state</code> 的 enforcing/initialized/policy 指针；<code>rt_mutex_waiter</code> 的字段；<code>configfs_buffer</code>。</li>
+<li>sysctl 表：<code>random_table</code> 里 <code>boot_id</code> 是第几项，每个条目多大，数据指针在哪个偏移。</li>
+</ul>
+<p>附件 <code>03-img_offsets.py</code> 可以从 <code>System.map</code> 和重定位表里整理相对 <code>_text</code> 的偏移，并打印 <code>random_table</code> 的条目。它原本是为 4.14 写的，换内核时注意 <code>struct ctl_table</code> 的步长可能变。</p>
+<h3 id="23-第三步算-pselect-位移选回收路线">2.3 第三步：算 pselect 位移，选回收路线</h3>
+<p>附件 <code>02-pselect_shift.py</code> 是一个反汇编脚本：给定 <code>vmlinux</code>、<code>llvm-objdump</code>、<code>llvm-nm</code>，它会找 <code>sys_pselect6 → core_sys_select</code> 的 <code>stack_fds</code> 位置，以及 <code>sys_futex → do_futex → futex_wait_requeue_pi</code> 里 <code>rt_waiter</code> 的位置，算出位移。</p>
+<p>算出来之后：</p>
+<ul>
+<li>0–5：纯位图模式，最简单。</li>
+<li>6–7：只有 <code>prio</code> / <code>deadline</code> 落到 <code>res_in</code>，保持 0 即可，不需要完整的 res-encode。</li>
+<li>8–15：需要 res-encode。要重写编码器，支持“输入位图 + 结果位图”多源编码。</li>
+<li>16–17：勉强可行，要求 <code>prio</code> / <code>deadline</code> 恰好为 0。</li>
+<li>18 以上：pselect 这条路走不通，换 tcp zerocopy 或 multicast。</li>
+</ul>
+<p>如果 pselect 不可行，不要硬改常量。先确认 carrier 的栈帧和 waiter 的相对位置，再决定换哪条路。</p>
+<h3 id="24-第四步泄漏-kaslr">2.4 第四步：泄漏 KASLR</h3>
+<p>常见路线：</p>
+<ol>
+<li><strong>perf 路线</strong>：<code>perf_event_open</code> 采样内核 IP，或者用 perf 的寄存器采样泄漏 task。要求 <code>perf_event_paranoid</code> 足够低。</li>
+<li><strong>boot_id / sysctl 指针重定向</strong>：用写原语把 <code>random_table[boot_id].data</code> 指向一个存有内核指针的全局变量（例如 <code>nfulnl_logger</code> 的地址），再读 <code>/proc/sys/kernel/random/boot_id</code>，把指针当 UUID 读出来。这条路线需要一个可用的写原语，适合“先有写、再泄漏”的 bootstrap。</li>
+<li><strong>KernelSnitch</strong>：利用 futex 哈希碰撞的时序侧信道泄漏 <code>mm_struct</code> 地址，不依赖 perf。速度慢，但能在 app 沙箱里用。</li>
+<li><strong>simpleperf</strong>：<code>simpleperf record -e cpu-clock:k</code> 采样内核 IP，和本地 <code>vmlinux</code> 的符号表比对，算出 slide。X30 Max 用的就是这条。</li>
+</ol>
+<p>如果只是想拿数据符号，优先用 physmap 别名：很多数据符号的物理页在 direct map 里地址固定，公式通常是：</p>
+<pre><code>alias = link_addr - PAGE_OFFSET + phys_offset
+</code></pre>
+<p>V30 Pro 的具体公式是 <code>alias = link - 0xffffffc010000000 + 0x80000</code>。每台机器的 <code>PAGE_OFFSET</code> 和 <code>phys_offset</code> 不同，必须从 <code>vmlinux</code>、<code>/proc/iomem</code> 或 <code>vendor_boot.img</code> 里确认。</p>
+<p>注意：<code>cap_capable</code> 这类函数会比较 <code>user_ns</code> 指针是否等于 <code>init_user_ns</code>。physmap 别名指向同一块物理页，但指针值不同，比较会失败。所以伪造 cred 时，<code>user_ns</code> 要用真实的 canonical 地址，不能图省事用别名。</p>
+<h3 id="25-第五步构造写原语">2.5 第五步：构造写原语</h3>
+<p>写原语的输入是一个伪造的 waiter 页，里面包含：</p>
+<ul>
+<li>假的 <code>rt_mutex</code>：<code>wait_lock</code>、<code>waiters.rb_node</code>、<code>waiters.rb_leftmost</code>、<code>owner</code>。</li>
+<li>假的 waiter：<code>tree_entry</code>、<code>pi_tree_entry</code>、<code>task</code>、<code>lock</code>、<code>prio</code>。</li>
+<li>假的 task：<code>pi_lock</code>、<code>pi_waiters</code>、<code>pi_top_task</code>、<code>pi_blocked_on</code>。</li>
+</ul>
+<p>目标是让 <code>rt_mutex_adjust_prio_chain</code> 走到 <code>rb_erase</code> 的 boost 分支，执行主写和侧写。不同内核版本、不同厂商补丁会改这个函数的形状，必须对着 <code>vmlinux</code> 反汇编核对。</p>
+<p>验证写原语时，先写一个“无害且可观察”的目标，例如：</p>
+<ul>
+<li>写 <code>selinux_state</code> 的 enforcing 字节，看 <code>getenforce</code> 或行为探针是否变化；</li>
+<li>写某个进程的 <code>comm</code>，看 <code>/proc/&lt;pid&gt;/comm</code> 是否变化；</li>
+<li>写一个只读地址，故意触发 oops，从 panic 现场读寄存器（这是 X30 Max 用来泄漏 task 的办法）。</li>
+</ul>
+<p>不要一上来就写 <code>cred</code>。写错目标会直接把调度器或文件系统打崩。</p>
+<h3 id="26-第六步落地-root">2.6 第六步：落地 root</h3>
+<p>三种落地方式：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>做法</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>page-cred</td>
+<td>在可控页里伪造完整 <code>struct cred</code>，把 <code>task-&gt;cred</code> 指过去</td>
+<td>不改全局 <code>init_cred</code>，副作用小；可以带 SELinux SID</td>
+<td>需要一页可控内存和较长的生命周期；cred 页要能长期驻留</td>
+</tr>
+<tr>
+<td>graft init_cred</td>
+<td>把 <code>task-&gt;cred</code> 直接写成 <code>init_cred</code>，fork 子进程</td>
+<td>简单，一次写就能让子进程 uid 0 + 全 caps</td>
+<td>侧写会污染 <code>init_cred</code>；子进程的 SELinux 域变成 kernel，enforcing 下几乎不能用</td>
+</tr>
+<tr>
+<td>直接改 cred 字段</td>
+<td>用写原语把当前 cred 的 uid/gid/caps 改成 0</td>
+<td>不需要伪造整页</td>
+<td>要多次写，容易踩到 hkip 或审计；SELinux 域不变</td>
+</tr>
+</tbody>
+</table></div>
+<p>V30 Pro 用 page-cred；X30 Max 用 graft init_cred；Redmi 也是 graft init_cred（通过 LSPrivilege 的 W2）。</p>
+<p>graft 之后要立刻处理侧写污染。X30 Max 的做法是 <code>icfix</code>：用 <code>P = init_cred - 4</code>、<code>rb_right = 0</code> 的零写，把 <code>init_cred + 4</code>（uid）恢复成 0。这个修复必须在 graft 生效后 0.3 秒内完成，而且要用预先建好的 L，现场新建 L 要 3 秒，来不及。</p>
+<h3 id="27-第七步selinux-和后续服务">2.7 第七步：SELinux 和后续服务</h3>
+<p>见下一节。</p>
+<hr />
+<h2 id="3-selinux-的四种处理方式">3. SELinux 的四种处理方式</h2>
+<p>拿到 uid 0 只是第一步。Android 上真正决定“能不能用”的是 SELinux。三台设备分别用了不同办法，值得放在一起比较。</p>
+<h3 id="31-方式-a内核模块-permissive_mapv30-pro">3.1 方式 A：内核模块 + permissive_map（V30 Pro）</h3>
+<p>思路：不改 <code>selinux_state</code> 的 enforcing 字节，而是复制 <code>policydb</code> 开头 632 字节（够到 <code>permissive_map</code> 和 <code>highbit</code>），把 <code>permissive_map</code> 指向一份“所有域都置 1”的 ebitmap 节点链，然后把 <code>selinux_state</code> 的 policy 指针换成这份副本。这样 <code>initialized</code> 仍是 1，SID 和上下文转换、exec 切域、新文件打标都正常，只是每次权限检查都带 permissive 放行。</p>
+<p>V30 Pro 把这个逻辑做进一个极小的内核模块 <code>v30fix2.ko</code>。模块不依赖内核头文件，只用 direct-map 别名地址，在 <code>init</code> 里：</p>
+<ol>
+<li>把 HKIP 的 uid/gid 根位图全部填 1，防止后续 <code>setfsuid</code> 触发 HKIP 的 BUG；</li>
+<li>复制 632 字节的 SELinux 策略；</li>
+<li>构造一个覆盖所有域的 ebitmap 节点链；</li>
+<li>把副本的 <code>permissive_map</code> 指向这条链；</li>
+<li>把 <code>selinux_state + 0x50</code> 的 policy 指针换成副本；</li>
+<li>清掉启动时在 enforcing 下缓存的 AVC 拒绝项。</li>
+</ol>
+<p>关键点：<strong>不要碰 <code>selinux_state + 8</code> 的 enforcing 指针</strong>。在 V30 Pro 上，这个指针指向华为 hypervisor 保护的内存，手动改会触发三种深砖：NULL storm、repoint 到受保护池、repoint 到 <code>.data</code>。三次都失败，其中一次连 <code>adb reboot</code> 都卡死，只能物理长按电源。</p>
+<p>模块加载本身也有坑。V30 Pro 的 init 域本来就有 <code>module_load(vendor_file)</code> 权限和 <code>sys_module</code> capability，之前 <code>finit_module</code> 报 EPERM 的原因是模块文件在 <code>/tmp</code>，标签是 <code>shell_data_file</code>。解决办法是用 loop 设备挂一个 ext4 镜像，挂载时加 <code>defcontext=u:object_r:vendor_file:s0</code>，让 <code>.ko</code> 带上 <code>vendor_file</code> 标签。另外出货内核 <code>sig_enforce=1</code>，要先把它踢成 0（mode-10 零写），再加载模块。</p>
+<p><code>finit_module</code> 的 errno 很好用：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>errno</th>
+<th>含义</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>EPERM，<code>module_load</code> 被拒</td>
+<td>检查文件标签和 enforcing</td>
+</tr>
+<tr>
+<td>129</td>
+<td>EKEYREJECTED，签名强制</td>
+<td>先踢 <code>sig_enforce</code></td>
+</tr>
+<tr>
+<td>17</td>
+<td>EEXIST，同名模块已加载</td>
+<td>视为成功</td>
+</tr>
+<tr>
+<td>8</td>
+<td>ENOEXEC，模块格式不对</td>
+<td>检查 section 顺序和 vermagic</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="32-方式-b直接改-permissive_map没有模块时">3.2 方式 B：直接改 permissive_map（没有模块时）</h3>
+<p>和方式 A 一样，只是没有内核模块，改用写原语直接改策略副本。难点是找到策略库的可写副本。4.14 的 <code>selinux_state.ss.policydb</code> 是内嵌结构，不是指针；5.10 是指针。偏移和字段布局要从 BTF 或 DWARF 里量。</p>
+<p>X30 Max 的出货内核开了 <code>MODULE_SIG_FORCE</code>，没有厂商私钥，模块这条路直接堵死，所以它只能考虑直接改。但它最终没有走 permissive_map，而是用了下面更粗暴的方式。</p>
+<h3 id="33-方式-c保留-initialized-的-enforcing-叶写redmi">3.3 方式 C：保留 initialized 的 enforcing 叶写（Redmi）</h3>
+<p>Redmi 的做法最省事：用写原语把 <code>selinux_state</code> 开头的 8 个字节写成“enforcing = 0，但 initialized 仍然是 1”。</p>
+<p><code>selinux_state</code> 的开头布局是：</p>
+<pre><code>+0  enforcing
++1  checkreqprot
++2  initialized
++3.. policycap[]
+</code></pre>
+<p>一次 8 字节零写会把 <code>initialized</code> 也清 0，后果很严重：SELinux 进入“策略还没加载”的状态，<code>security_sid_to_context</code> 对未知 SID 返回 -EINVAL，binder 事务开始报 -22，system_server 和 zygote 在几分钟内死掉，然后触发华为的 <code>hang_detect</code> 重启。</p>
+<p>Redmi 的修法是改成 <strong>leaf=0 的值写</strong>：写入的值是 <code>page_base + 0x100</code>。这个值的字节 0 是 <code>0x00</code>（enforcing = 0），字节 2 取自 <code>page_base</code> 的 bits[16:23]，必须为奇数，<code>initialized</code> 才能保持 1。页对齐后 <code>page_base + 0x100</code> 的低 16 位是 <code>0x0100</code>，所以字节 2 完全由页地址决定，不能假设任意页都行；实现里用 <code>payload_write_layout_accepts_page</code> 这类门，条件等价于 <code>((page_base &gt;&gt; 16) &amp; 1) == 1</code>，不满足就重新喷一页。这样一个 8 字节写同时做到“关 enforcing”和“保 initialized”。这个改动是 Redmi 从“root 后约 6 分钟必 hang”变成“稳定 1 小时”的关键。</p>
+<h3 id="34-方式-dinitialized0-窗口x30-max">3.4 方式 D：initialized=0 窗口（X30 Max）</h3>
+<p>X30 Max 用的是最激进的方式：直接把 <code>selinux_state.initialized</code> 写 0，让 <code>security_compute_av</code> 走 allow-all 分支。这个窗口能让你读 <code>dmesg</code>、执行 root 操作，但它有两个致命副作用：</p>
+<ol>
+<li><strong>audit 洪水</strong>：窗口期每秒产生大量 audit 记录，<code>audit_lost</code> 能到千万级，把 system_server 拖死。</li>
+<li><strong>framework 必死</strong>：<code>initialized = 0</code> 时，zygote fork 应用会调用 <code>selinux_android_setcontext</code>，SID 转上下文失败，JNI 抛 FatalError，zygote abort，system_server 和所有 app 跟着死。</li>
+</ol>
+<p>X30 Max 的缓解手段：</p>
+<ul>
+<li>setup 阶段先把 <code>audit_enabled</code> 写 0，减少 audit 洪水；</li>
+<li>用 <code>panic_on_oops</code>、<code>mrdump</code> 等开关把 oops 的影响压下去；</li>
+<li>接受“设备变成无头服务器”，不再指望 UI 和 app。</li>
+</ul>
+<p>这条路适合“只要 root 做服务器”的场景。要当日常手机用，必须回到方式 A/B/C。</p>
+<h3 id="35-怎么验收-permissive">3.5 怎么验收 permissive</h3>
+<p>不要只信 <code>getenforce</code>。V30 Pro 的 fw121 内核把 <code>getenforce</code> 编译成了常量打印机（反汇编是 <code>mov w0,#1; ret</code>），永远输出 Enforcing。Redmi 的 <code>getenforce</code> 是正常的，但也不能只看它。</p>
+<p>可靠的验收是行为探针：</p>
+<pre><code class="language-sh">mount -t tmpfs tmpfs /data/local/tmp/probe
+mknod /data/local/tmp/probe/null c 1 3
+exec 3&lt;&gt;/dev/net/tun
+chcon u:object_r:shell_data_file:s0 /data/local/tmp/probe 2&gt;/dev/null
+</code></pre>
+<p>四个里有一个成功，就说明 SELinux 确实放行了。再配合 <code>/proc/modules</code> 里有模块、<code>/sys/fs/selinux/enforce</code> 的原始值、日志里没有新的 avc denied，交叉确认。</p>
+<hr />
+<h2 id="4-三机方案对比总表">4. 三机方案对比总表</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>V30 Pro</th>
+<th>X30 Max</th>
+<th>Redmi 13C 5G</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SoC</td>
+<td>麒麟 990</td>
+<td>天玑 900 / MT6877</td>
+<td>mt6835 / Dimensity 6100+</td>
+</tr>
+<tr>
+<td>内核</td>
+<td>5.10.43</td>
+<td>4.14.186+</td>
+<td>5.15.167 → 5.15.194</td>
+</tr>
+<tr>
+<td>Android</td>
+<td>HarmonyOS 4.2</td>
+<td>Android 11 / Magic UI 5</td>
+<td>Android 15</td>
+</tr>
+<tr>
+<td>写原语 carrier</td>
+<td>pselect，shift 6</td>
+<td>sched_setattr PI 链 + oops 窗口</td>
+<td>tcp_zerocopy，静态几何差 0xb8</td>
+</tr>
+<tr>
+<td>KASLR</td>
+<td>perf 快路；非 perf 两条路都断，最后用 <code>W2_PC_NO_KASLR</code> + 读 <code>cred-&gt;user_ns</code></td>
+<td>simpleperf 采样内核 IP</td>
+<td>内嵌 kallsyms + slide 锚点</td>
+</tr>
+<tr>
+<td>落地方式</td>
+<td>page-cred（伪造整页 cred，SID=1）</td>
+<td>graft <code>init_cred</code> + <code>icfix</code></td>
+<td>graft <code>init_cred</code>（W2）</td>
+</tr>
+<tr>
+<td>SELinux</td>
+<td>v30fix 模块 + permissive_map</td>
+<td>initialized=0 窗口，framework 死</td>
+<td>保 initialized 的 enforcing 叶写</td>
+</tr>
+<tr>
+<td>root 身份</td>
+<td>uid 0 + kernel SID → K1 转 init 域 → shell 域 REPL</td>
+<td>uid 0 + kernel 域 daemon</td>
+<td>uid 0 + kernel 域 REPL</td>
+</tr>
+<tr>
+<td>framework</td>
+<td>活着；早期曾观察到 DFX 随机重启，修掉 hkip 位图后连续 3 小时以上稳定</td>
+<td>死亡，设备无头</td>
+<td>活着</td>
+</tr>
+<tr>
+<td>稳定性</td>
+<td>host keeper 每次重启重打</td>
+<td>1 小时+ 稳定</td>
+<td>1 小时判据 PASS；重打约 8% panic</td>
+</tr>
+<tr>
+<td>自动化</td>
+<td>host 侧 keeper / watchdog / 落地 daemon</td>
+<td>host 侧 systemd user + adb 隧道 + root_daemon</td>
+<td>host 侧 keeper / watchdog / chroot / easytier</td>
+</tr>
+<tr>
+<td>最大难点</td>
+<td>hkip 位图、enforcing 指针受保护、模块标签</td>
+<td>没有 perf task 泄漏、oops 后 WDT 复位、audit 洪水</td>
+<td>栈几何的 0xb0 位移、reclaim 概率、fork 抢 slab</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="5-移植到新设备的检查清单">5. 移植到新设备的检查清单</h2>
+<p>把下面每一项都打勾，再上机。</p>
+<h3 id="51-漏洞与内核">5.1 漏洞与内核</h3>
+<ul>
+<li>[ ] <code>remove_waiter()</code> 仍然用 <code>current</code>，没有打修复补丁。看源码或反汇编。</li>
+<li>[ ] <code>CONFIG_FUTEX_PI=y</code>、<code>CONFIG_RT_MUTEXES=y</code>。</li>
+<li>[ ] 内核版本在修复点之前。不同 stable 分支的修复点不同，要查清楚。</li>
+<li>[ ] 触发链上的函数没有被完全内联掉。ThinLTO / full LTO 会改变函数形状，必须看 <code>vmlinux</code>。</li>
+<li>[ ] <code>CONFIG_RANDOMIZE_KSTACK_OFFSET_DEFAULT</code> 是否关闭。开着会让栈回收变成概率游戏。</li>
+</ul>
+<h3 id="52-入口与符号">5.2 入口与符号</h3>
+<ul>
+<li>[ ] 能打开一个可用的 ashmem 节点（<code>/dev/ashmem&lt;boot_id&gt;</code>）。</li>
+<li>[ ] <code>configfs</code> 可挂载、可读写，或者有别的 fops 可以借用。</li>
+<li>[ ] <code>perf_event_paranoid</code> 足够低，或者有非 perf 的 KASLR 泄漏路线。</li>
+<li>[ ] 能拿到 <code>boot.img</code> / <code>vendor_boot.img</code>，且 <code>linux_banner</code> 和 <code>uname -r</code> 逐字符一致。</li>
+<li>[ ] 已确认这台设备的获取路线（设备直读 / 官方 OTA / 抓包 / 第三方 / 自编），以及 token、URL 会不会过期。</li>
+<li>[ ] 已关闭系统自动更新，或至少知道每次更新后要重新拉 <code>boot.img</code>。</li>
+<li>[ ] 镜像里有内嵌 kallsyms 或 BTF；没有的话要自编内核拿 DWARF。</li>
+<li>[ ] 已提取 <code>task_struct</code>、<code>cred</code>、<code>selinux_state</code>、<code>rt_mutex_waiter</code> 的字段偏移。</li>
+<li>[ ] 已确认 CFI 跳板地址；需要函数指针时换成 <code>.cfi_jt</code>。</li>
+</ul>
+<h3 id="53-写原语">5.3 写原语</h3>
+<ul>
+<li>[ ] 已算出 pselect 位移，或选定 tcp zerocopy / multicast 并核对几何。</li>
+<li>[ ] 已确认 waiter 的 10 个字能编码出所需的值。</li>
+<li>[ ] 已在本地或模拟环境验证假 rbtree 能走到 <code>rb_erase</code>。</li>
+<li>[ ] 已用“无害目标”验证写原语，不崩。</li>
+<li>[ ] 已处理侧写：目标选在可控页，或选 <code>rb_right=0</code> 的零写。</li>
+</ul>
+<h3 id="54-selinux">5.4 SELinux</h3>
+<ul>
+<li>[ ] 已确认 <code>selinux_state</code> 的布局：enforcing、initialized、policy 指针在哪个偏移。</li>
+<li>[ ] 已确认 <code>CONFIG_SECURITY_SELINUX_DEVELOP</code> 是否开启。没开时 <code>enforce</code> 文件可能写不动。</li>
+<li>[ ] 已选好 permissive 方案：模块、permissive_map、保 initialized 叶写、还是 initialized 窗口。</li>
+<li>[ ] 已准备行为探针，不依赖 <code>getenforce</code>。</li>
+<li>[ ] 如果走 initialized=0，已确认 framework 死亡可接受，并准备好 audit 关闭。</li>
+</ul>
+<h3 id="55-稳定性与运维">5.5 稳定性与运维</h3>
+<ul>
+<li>[ ] 有 pstore / console-ramoops 取 panic 现场的路径。</li>
+<li>[ ] 有崩溃预算和自动重试，不会无限重启。</li>
+<li>[ ] 有 host 侧 keeper / watchdog，设备重启后能自动恢复。</li>
+<li>[ ] 已关 OTA（只改 <code>/data</code>），防止自动更新把漏洞补掉。</li>
+<li>[ ] 已确认 RAM-only：不碰系统分区、不刷 vbmeta、不装 Magisk / KernelSU。</li>
+<li>[ ] 已脱敏序列号、IP、域名、密钥，再考虑公开。</li>
+</ul>
+<hr />
+<h1 id="分论">分论</h1>
+<h2 id="6-案例一荣耀-v30-pro麒麟-990-51043">6. 案例一：荣耀 V30 Pro（麒麟 990 / 5.10.43）</h2>
+<h3 id="61-设备与约束">6.1 设备与约束</h3>
+<ul>
+<li>型号 OXF-AN10，麒麟 990，HarmonyOS 4.2.0.121，内核 5.10.43。</li>
+<li><code>boot.img</code> 来自 HiSuite-For-Linux + 真机 token 拉的全量包，细节见 2.2。</li>
+<li>Bootloader 永久锁定，系统分区只读，dm-verity 和华为的完整性保护全程开启。</li>
+<li>华为 CFI、hkip/HHEE hypervisor 都在，且没有关闭。</li>
+<li>硬约束：</li>
+<li>不 remount 任何系统分区，不刷 vbmeta，不装 KernelSU / Magisk；</li>
+<li>不手动踢 <code>selinux_state + 8</code> 的 enforcing 指针；</li>
+<li><code>getenforce</code> 是假的，验收用行为探针；</li>
+<li><code>adb tcpip</code> 会重启 adbd，杀掉 adbd 派生的整棵进程树，所以必须在落地前做；</li>
+<li><code>/data/misc/adb/adb_keys</code> 只能追加，不能覆盖，否则会把 host 锁在 USB 外。</li>
+</ul>
+<h3 id="62-方案总览">6.2 方案总览</h3>
+<pre><code>落地 page-cred victim（uid 0，kernel SID）
+  → K1：victim 从 kernel 域转到 init 域
+  → spawn uid-0 loop（shell 域 REPL）
+  → Scheme A：加载 v30fix2.ko
+      pload 镜像 → creat /cache/v30fix.ext4 → imgopen fd 1000
+      → loopset → mkdir + label → mount defcontext=vendor_file
+      → kick sig_enforce（mode-10）→ finit_module
+  → v30fix：permissive_map + 清 AVC + 填 hkip 位图
+  → 固定 adb TCP 5555
+  → dropbear / easytier / Debian chroot
+</code></pre>
+<h3 id="63-写原语与-page-cred">6.3 写原语与 page-cred</h3>
+<p>V30 Pro 用 pselect 作为 carrier，位移是 6。waiter 的 10 个字落在 <code>fd_set</code> 的输入位图和输出位图里，用 res-encode 编码出需要的主写和侧写。</p>
+<p>落地流程：</p>
+<ol>
+<li>用 perf 快路泄漏当前进程的 <code>task_struct</code>，或者用 mm leak + KernelSnitch 慢路。</li>
+<li>让 victim 调用 <code>unshare(CLONE_NEWUSER)</code>，把自己加进 hkip 的用户命名空间白名单。不做这一步，hkip 会在下一次 <code>prepare_creds</code> 时 BUG。</li>
+<li>在可控页里伪造 <code>struct cred</code>：<ul>
+<li>uid / gid / euid / egid / fsuid / fsgid 全 0；</li>
+<li><code>cap_permitted</code> / <code>cap_effective</code> / <code>cap_bset</code> 全 1；</li>
+<li><code>security</code> 指向一个 <code>task_security_struct</code>，SID = 1（kernel 域）；</li>
+<li><code>user</code> / <code>user_ns</code> 用真实的 canonical 指针，不能用 physmap 别名。</li>
+</ul>
+</li>
+<li>用写原语<strong>先写 <code>task + 0x7f8</code>（<code>real_cred</code>），再写 <code>task + 0x800</code>（<code>cred</code>）</strong>，都指向伪造页。顺序不能反：<code>commit_creds()</code> 里有 <code>BUG_ON(task-&gt;cred != task-&gt;real_cred)</code>，只写 <code>cred</code> 的话，victim 下一次 exec / setuid 会在几十毫秒内 BUG。两脚都落地后，victim 自己可以正常 exec；fork 出来的子进程也会从 <code>cred</code> 复制到 uid 0。</li>
+<li>轮询 <code>getuid()</code>，变成 0 就成功。</li>
+</ol>
+<p>坑：</p>
+<ul>
+<li><strong>victim 会退化</strong>：落地后 4–5 分钟内可用，之后 cred 可能退化。后续链路要在这之前跑完。</li>
+<li><strong>第一次跑最容易成功</strong>：fresh boot 的第一次运行，SLUB 的 <code>cpu_partial</code> 基线最干净。同一 boot 第二次以后，prep 创建的大量子进程会把基线搅乱。</li>
+<li><strong>slab gate</strong>：如果 drain + spray 之后 mm_struct 的 slab 没有真正 discard 到 buddy，kick 一定落空，还可能 panic 1/6。直接跳过这一发，换新 session。</li>
+<li><strong>kick oracle</strong>：<code>sched_setattr</code> 耗时 0–1ms 表示写落地；2–4ms 是走到了别的对象；18–39ms 是更深的错误路径。这个信号比 <code>getuid()</code> 更快。</li>
+<li><strong>非 perf 路线</strong>：app 沙箱会挡 <code>perf_event_open</code>。V30 Pro 最终用 <code>W2_TASK_FROM_PERF=0</code> 的慢路，配合 <code>W2_PC_NO_KASLR=1</code> 跳过 KASLR，再用 session read 读 leak 进程的 <code>cred-&gt;user_ns</code>。这条路真机验证过。</li>
+</ul>
+<h3 id="64-hkip真正会导致重启的东西">6.4 HKIP：真正会导致重启的东西</h3>
+<p>V30 Pro 上最容易被误判的是“self-reboot”。现象是 root 起来一段时间后手机自己重启，日志里没有明显的 kernel panic。TEE 会话拒绝只是表象，根因在华为 HKIP 的 anti-root 检查：</p>
+<pre><code>hkip_check_xid_root -&gt; BUG at hhee/hkip/critdata.c:187
+Call trace: prepare_creds -&gt; __sys_setfsuid -&gt; ...
+</code></pre>
+<p>机制：每个 task 有一个 xid（<code>task + 0x640</code>）。<code>hkip_check_xid_root</code> 在 <code>prepare_creds</code> / <code>copy_process</code> 里跑，拿 xid 去查两张位图 <code>hkip_uid_root_bits</code> / <code>hkip_gid_root_bits</code>。落地把 uid/gid 0 直接写进 cred，<code>setfsuid()</code> 只白名单了 uid 位，没白名单 gid 位。下一次 <code>prepare_creds()</code> 看到 gid 0 但没有 gid 位，就 BUG。</p>
+<p>修法落在数据层：把两张位图全部填 1，让所有 xid &lt; 0x8000 都读成“已白名单”。位图在 direct map 里，是普通可写内存，不需要 flush I-cache。</p>
+<p>另外，<code>selinux_state + 8</code> 这个<strong>指针字段本身</strong>在普通内核数据区，可以写；它指向的 1 字节 enforcing 值在华为 pmalloc 保护池里，EL1 改页表为只读、EL2 的 HHEE 再做一层只读，手动改必砖。<code>+0x50</code> 的 policy 指针指向 vmalloc 区的 policydb，不在那个窄保护池里，所以模块可以复制一份、改 <code>permissive_map</code>，再替换指针。permissive 只能由模块在内核上下文里做。</p>
+<h3 id="65-permissive_map-模块">6.5 permissive_map 模块</h3>
+<p><code>v30fix2.ko</code> 的核心逻辑（附件 <code>04-permissive_map.c</code> 有注释版）：</p>
+<pre><code class="language-c">/* 1. 先把 HKIP 的 uid/gid 根位图填 1 */
+for (i = 0; i &lt; 0x1000; i += 8)
+    *(u64 *)(HKIP_UID_BITS + i) = ~0ull;
+for (i = 0; i &lt; 0x1000; i += 8)
+    *(u64 *)(HKIP_GID_BITS + i) = ~0ull;
+
+/* 2. 复制 policydb 开头 632 字节，替换 permissive_map */
+memcpy(perm_policy, (void *)pol, 632);
+*(u64 *)(perm_policy + 568) = (u64)&amp;perm_nodes[0];  /* ebitmap node */
+*(u32 *)(perm_policy + 576) = N_NODES * 384;        /* highbit */
+*(u64 *)(SELINUX_STATE + 0x50) = (u64)perm_policy;
+
+/* 3. 清掉启动时缓存的 AVC 拒绝 */
+...
+</code></pre>
+<p>模块加载成功后，<code>/proc/modules</code> 里有 <code>v30fix2</code> 就算成功。<code>getenforce</code> 仍然显示 Enforcing，这是正常的，因为 enforcing 字节没动。</p>
+<h3 id="66-关键地址与偏移">6.6 关键地址与偏移</h3>
+<p>以下是 V30 Pro fw121 的具体值，只适用于这个固件。换设备必须重算。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>direct-map 别名</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sig_enforce</code></td>
+<td><code>0xffffff80038b4858</code></td>
+</tr>
+<tr>
+<td><code>selinux_state + 8</code>（enforcing 指针）</td>
+<td><code>0xffffff8003e93af0</code>（禁止踢）</td>
+</tr>
+<tr>
+<td><code>checkreqprot + policycap</code></td>
+<td><code>0xffffff8003e93af8</code></td>
+</tr>
+<tr>
+<td>pmalloc 保护池（enforcing 字节所在）</td>
+<td><code>0xfffffffe87ff0000</code> – <code>0xfffffffe8fff0000</code></td>
+</tr>
+<tr>
+<td>enforcing 字节</td>
+<td><code>0xfffffffe87ff0ff8</code></td>
+</tr>
+<tr>
+<td><code>module_layout</code> CRC</td>
+<td><code>0xa26e1e6f</code>（2725125743）</td>
+</tr>
+</tbody>
+</table></div>
+<p>physmap 别名公式：</p>
+<pre><code>alias = link - 0xffffffc010000000 + 0x80000
+</code></pre>
+<p>结构体：<code>task_struct.real_cred</code> 在 <code>+0x7f8</code>，<code>cred</code> 在 <code>+0x800</code>；<code>selinux_state</code> 大小 0x78，布局和通用内核不同：<code>+0</code> initialized，<code>+8</code> enforcing 指针（指向保护池里的 1 字节），<code>+0x10</code> checkreqprot，<code>+0x11..+0x16</code> policycap，<code>+0x50</code> policy 指针。不要把它当成“<code>+0</code> 是 enforcing”来写。</p>
+<h3 id="67-host-侧自动化">6.7 host 侧自动化</h3>
+<p>V30 Pro 的 host 侧是一套 keeper / watchdog：</p>
+<ul>
+<li><code>v30-auto.sh</code>：每 2 分钟巡检。loop 活着就只保服务；loop 死了但 victim 还在，就重新拉 loop；victim 也没了，就跑落地 daemon。</li>
+<li><code>v30-watchdog.sh</code>：60 秒巡检，检测半挂/掉线，必要时 <code>adb reboot</code>。</li>
+<li>落地 daemon：等 uptime 超过 480 秒再落地，避免开机风暴；落地后写 verdict 文件。</li>
+<li><code>v30-root-loop.sh</code>：K1 → spawn loop → permissive。</li>
+<li><code>v30-permissive.sh</code>：幂等的 Scheme A 链路。</li>
+<li><code>v30sh.sh</code>：REPL 前端，负责端口探测和命令转发。</li>
+</ul>
+<p>两个容易踩的时序：</p>
+<ol>
+<li><strong><code>adb tcpip</code> 必须在落地前</strong>。它重启 adbd，会杀掉 adbd 派生的进程树，victim、loop、dropbear、easytier 全在里面。落地后再做，等于自己把刚起来的 root 杀掉。</li>
+<li><strong>victim 死亡的真凶是 adb 会话关闭，不是 cred 退化</strong>。用 <code>setsid</code> 把落地进程从 adb 会话里脱出来，否则脚本一退出，进程树就被回收。</li>
+</ol>
+<h3 id="68-结果与遗留">6.8 结果与遗留</h3>
+<p><strong>状态：完整 root。</strong> 目标里的 uid 0、可交互 shell、SELinux permissive、1 小时以上稳定都达到。</p>
+<ul>
+<li>全血 root 达成，host 每次重启自动重打。</li>
+<li>早期曾观察到 permissive 后约 13–27 分钟出现华为 DFX 干净重启（<code>dfx_pm_system_reset</code>）。后来用 pstore 的 call trace 纠正了 self-reboot 的主因：<code>hkip_check_xid_root</code> 的 gid 位图 BUG；TEE/DFX 失联是当时的误判。把两张位图填满后，实测连续 3 小时以上（uptime 11366 秒）稳定。</li>
+<li>如果仍然遇到干净重启，先看 pstore 里是不是 <code>dfx_pm_system_reset</code>，再确认 HKIP 位图有没有漏填；不要把两种重启混成一个原因。</li>
+<li>APK 产品化做了倒计时、失败熔断、su 授权管理，但 app 域的 seccomp / binder / cpuset 会扰动 exploit 时序，最后走的是 adbd-TCP + shell 域落地。</li>
+</ul>
+<hr />
+<h2 id="7-案例二荣耀-x30-max天玑-900-414186">7. 案例二：荣耀 X30 Max（天玑 900 / 4.14.186）</h2>
+<h3 id="71-设备与约束">7.1 设备与约束</h3>
+<ul>
+<li>型号 KKG-AN70，天玑 900 / MT6877，Android 11 / Magic UI 5.0.0.219，内核 4.14.186。</li>
+<li><code>boot.img</code> 从 <code>.219</code> 全量包的 <code>payload.bin</code> 里提取，细节见 2.2。</li>
+<li>Bootloader 锁定，出货内核 <code>MODULE_SIG=y</code> + <code>MODULE_SIG_FORCE=y</code>，没有厂商私钥，内核模块这条路堵死。</li>
+<li>没有华为 hkip 主体，只有 early rodata 保护；<code>selinux_state</code> 里没有 enforcing 字段（<code>CONFIG_SECURITY_SELINUX_DEVELOP</code> 没开）。</li>
+<li><code>KALLSYMS_ALL</code> 关，数据符号读不到；<code>perf_event_paranoid=-1</code>。</li>
+<li>有华为血统的 <code>HW_XRECLAIMER</code>、<code>HW_ROOT_SCAN</code>、<code>HUAWEI_PROC_CHECK_ROOT</code>、<code>STATIC_USERMODEHELPER</code>。</li>
+</ul>
+<h3 id="72-第一阶段按-v30-pro-的-pselect-路线做分析">7.2 第一阶段：按 V30 Pro 的 pselect 路线做分析</h3>
+<p>这个项目最初只做可行性判断，没有马上写 exploit。分析阶段做了几件很值钱的事：</p>
+<ol>
+<li><strong>找到荣耀官方开源包</strong>：4.14.186 内核源码，确认 <code>remove_waiter()</code> 和上游一字不差，漏洞在。</li>
+<li><strong>用同版本 clang（r383902）重编内核</strong>：得到带 DWARF 的 <code>vmlinux</code>，用来回答“ThinLTO 有没有把关键函数内联掉”“结构体偏移是多少”。</li>
+<li><strong>算 pselect 位移 = 14</strong>：<code>core_sys_select</code> 的 <code>stack_fds</code> 在帧内 +0x50，waiter 在 <code>do_futex</code> 帧内 +0x100，两者差 0x70，即 14 个字。</li>
+<li><strong>重写 res-encode 编码器</strong>：原来的编码器只能给 in/out 两个位图的同一个字位同一个值，位移 14 下会得到一棵错的红黑树。改成 4 源方案：每个 fd 按（in 位，out 位）四种组合选四种源 fd——可读可写用 <code>/dev/null</code>，不可读不可写用空 pipe 读端，只可读用有数据的 pipe 读端，只可写用 pipe 写端。</li>
+<li><strong>确认可行性边界</strong>：位移 0–15 可行，16–17 勉强，18 以上不行。</li>
+</ol>
+<p>这条路线完成了分析、编码器和偏移表，但最终上机跑通的不是它。原因很现实：4.14 没有 Dirty Pipe（5.8+），V30 Pro 那套读原语搬不过来；<code>VMAP_STACK</code> 让内核栈走 vmalloc，页回收的时序要重新调；res-encode 还有 fd 319 污染 <code>rb_parent_color</code> 最高位的小尾巴。项目在实际 root 阶段换了一条更直接的写原语路线。</p>
+<h3 id="73-第二阶段stamp_ring-路线">7.3 第二阶段：stamp_ring 路线</h3>
+<p>实际跑通的路线可以概括为：</p>
+<pre><code>simpleperf 采样内核 IP → 算 KASLR slide
+  → tl_atom_ring 泄漏内核 rtmutex 地址 L
+  → stamp_ring 用 sched_setattr 触发 PI 链，做 8 字节写
+  → 写 audit_enabled=0，压住 audit 洪水
+  → 写 selinux_state.initialized=0，打开窗口
+  → 故意触发 oops，从 dmesg 的 x19 取当前 task_struct
+  → 写 TASK+0x830 = init_cred（graft）
+  → icfix：零写 init_cred+4，恢复 uid
+  → fork 出 uid 0 子进程，起 root_daemon
+</code></pre>
+<p>关键细节：</p>
+<ul>
+<li><strong>写原语</strong>：主写 <code>*(P+8) = rb_right</code>，侧写 <code>*(rb_right) = P</code>。<code>rb_right=0</code> 是干净零写；非 0 时必须是有效可映射的内核可写地址，否则侧写会 fault。</li>
+<li><strong>KASLR</strong>：<code>simpleperf record -e cpu-clock:k</code> 采样内核 IP，和本地 <code>vmlinux</code> 的符号表比对，<code>slide = min(ip - 静态基址) &amp; ~0x1fffff</code>。KASLR 每次开机都变，范围很大，必须每次重算。</li>
+<li><strong>窗口</strong>：写 <code>selinux_state.initialized=0</code> 后，SELinux 走 allow-all，<code>dmesg</code> 可读。默认窗口约 20–30 秒，之后 adb 会退化；先写 <code>audit_enabled=0</code> 可以显著延长（实测窗口关掉后 framework 还能活 40 分钟以上），但 <code>initialized=0</code> 本身最终仍会拖死 framework。</li>
+<li><strong>取 task</strong>：触发一个“干净的 oops”（例如往只读 <code>.text</code> 写），从 <code>dmesg</code> 的寄存器 dump 里读 <code>x19</code>。<code>x19</code> 是 <code>rt_mutex_adjust_prio_chain</code> 里的 task。校验条件用实测样本：<code>x26 == x19 + 0x1904</code>。注意不是反汇编里 <code>add x26,x19,#0x904</code> 的 0x904；早期脚本按 0x904 校验，成功样本全部被判失败。</li>
+<li><strong>graft</strong>：<code>P = TASK + 0x828</code>，<code>rb_right = init_cred</code>，主写落到 <code>TASK + 0x830 = init_cred</code>。侧写会污染 <code>init_cred.usage</code> 和 <code>init_cred.uid</code>，所以马上用 <code>P = init_cred - 4</code>、<code>rb_right = 0</code> 做 icfix，把 <code>init_cred + 4</code>（uid）写回 0。icfix 要用预建好的 L，现场新建要 3 秒，来不及。</li>
+<li><strong>noexec</strong>：graft 之后如果 exec <code>root_go.sh</code> 去 loadpol，20–30 秒内必 panic。所以当前方案不 exec，只保留 <code>root_daemon</code> 的 root 命令通道。设备侧通过 <code>/data/local/tmp/w8/root_cmd</code> 下发命令，<code>root_out</code> 收结果。</li>
+</ul>
+<h3 id="74-为什么-framework-会死">7.4 为什么 framework 会死</h3>
+<p><code>initialized=0</code> 窗口的实际含义是“策略没加载”，不能当成 permissive 用。zygote fork 应用时会调用 <code>selinux_android_setcontext</code>，SID 转上下文失败，JNI 抛 FatalError，zygote abort，system_server 和所有 app 跟着死。加上 audit 洪水（<code>audit_lost</code> 千万级），init 线程组收到致命信号，最终 <code>Attempted to kill init</code>。</p>
+<p>X30 Max 试过用 <code>loadpol</code> 在窗口内重新载入一份只把 kernel 域设为 permissive 的策略。<code>security_load_policy</code> 的 <code>!initialized</code> 分支本身能走通：run5 的 trace 里明确有 <code>rc=0 wrote=1112162/1112162 OK</code>。之前“loadpol 挂死”是更早一次运行的误判；真正的问题是窗口开得太久（54 秒，其中 34 秒花在读 dmesg 取 task），audit 洪泛把 system_server 和 init 拖死，以及 graft 后 exec 进入 loadpol 的链路在 20–30 秒内 panic。改用 noexec、只保留 daemon 通道后系统稳定。另一个问题是窗口内创建的文件没有合法 SELinux label，enforcing 恢复后连 <code>stat</code>、<code>chmod</code>、<code>unlink</code> 都被拒。</p>
+<p>结论：X30 Max 最终接受“无头服务器”形态。root daemon 提供 uid 0 + kernel 域 + 全 caps，easytier + Debian chroot + sshd 正常工作，但 UI 和 app 不可用。要兼顾 UI，只能走 permissive_map 路线，把 initialized 保持为 1。</p>
+<h3 id="75-关键地址">7.5 关键地址</h3>
+<p>以下是 X30 Max 5.0.0.219 的具体值，只适用于这个固件。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>符号/变量</th>
+<th>链接地址</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>selinux_state.initialized</code>（窗口目标）</td>
+<td><code>0xffffff800aca43a8</code>（P 指向 -8）</td>
+</tr>
+<tr>
+<td><code>audit_enabled</code></td>
+<td><code>0xffffff800ac86ba0</code></td>
+</tr>
+<tr>
+<td><code>init_cred</code></td>
+<td><code>0xffffff800a969dd8</code></td>
+</tr>
+<tr>
+<td><code>dmesg_restrict</code></td>
+<td><code>0xffffff800ab7faa0</code></td>
+</tr>
+<tr>
+<td><code>hung_task_panic</code></td>
+<td><code>0xffffff800a9121b4</code></td>
+</tr>
+<tr>
+<td><code>perf_event_paranoid</code>（oracle）</td>
+<td><code>0xffffff800a9126c8</code></td>
+</tr>
+<tr>
+<td><code>task_struct.cred</code></td>
+<td><code>+0x830</code>（写 <code>+0x828</code>）</td>
+</tr>
+<tr>
+<td><code>task_struct.pi_lock</code></td>
+<td><code>+0x904</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>结构体：<code>cred.uid</code> 在 <code>+0x04</code>，<code>cap_*</code> 在 <code>+0x28..+0x50</code>；<code>task_struct.real_cred</code> 在 <code>+0x828</code>，<code>cred</code> 在 <code>+0x830</code>。</p>
+<h3 id="76-自动化与运维">7.6 自动化与运维</h3>
+<p>host 侧用 systemd user service 跑 <code>auto_root.sh</code>：</p>
+<ul>
+<li>用 <code>btime</code> 判断是不是新 boot（uptime 会因 adb 瞬断跳变，不可靠）。</li>
+<li>新 boot 且未 root：清残留、预置 noexec 开关、跑解锁脚本。</li>
+<li>解锁成功后，通过 root 命令通道拉起 easytier + chroot sshd。</li>
+<li>每 30 秒监控 daemon 存活和自解锁时长。</li>
+</ul>
+<p>设备侧 <code>root_daemon</code> 轮询 <code>root_cmd</code>，执行命令，写 <code>root_out</code>；每 15 秒对 <code>/dev/RT_Monitor</code> 做一次 ioctl，喂 AEE 的 hang_detect，防止看门狗复位。</p>
+<p>真实重启不能靠 <code>adb reboot</code>（在坏 SELinux 状态下是空操作），也不能靠 <code>setprop sys.powerctl reboot</code>，只能通过 root 通道执行 <code>sync; /system/bin/reboot</code>。</p>
+<h3 id="77-结果与遗留">7.7 结果与遗留</h3>
+<p><strong>状态：WIP。</strong> 能稳定跑 uid 0 的 root daemon，但还不算完整 root：SELinux 仍是 Enforcing，framework 会死，开机依赖 host。</p>
+<ul>
+<li>开机自动 root 打通：重启后约 2 分钟自动解锁，root daemon 常驻，easytier + chroot sshd 自动拉起。</li>
+<li>自解锁稳定 1 小时以上（最终记录 3932 秒）。</li>
+<li>framework 死亡，设备是无头服务器；<code>getenforce</code> 仍显示 Enforcing；root 能力限定在 daemon。</li>
+<li>开机自动化依赖 host 的 adb 隧道；host 关机或隧道断，设备重启后不会自动 root。</li>
+</ul>
+<hr />
+<h2 id="8-案例三redmi-13c-5gmt6835-515194">8. 案例三：Redmi 13C 5G（mt6835 / 5.15.194）</h2>
+<h3 id="81-机型纠正">8.1 机型纠正</h3>
+<p>项目里旧称 <code>redmi-5c</code>，但设备实际是 <strong>Redmi 13C 5G</strong>：型号 <code>23124RN87C</code>，device/board <code>air</code>，SoC mt6835（Dimensity 6100+），Android 15。技术标识以 <code>23124RN87C</code> / <code>air</code> / <code>mt6835</code> 为准；旧名的来源没有最终确认，文档按实际机型写。</p>
+<h3 id="82-设备与约束">8.2 设备与约束</h3>
+<ul>
+<li>Android 15 / SDK 35，初始内核 5.15.167，后来系统自动更新到 5.15.194（2026-08 补丁）。</li>
+<li><code>boot.img</code> 从小米边缘 CDN 按 Range 拉当前版本，细节见 2.2。</li>
+<li>Bootloader 锁定，<code>ro.boot.flash.locked=1</code>，<code>verifiedbootstate=green</code>。</li>
+<li><code>KALLSYMS=y / _ALL=y / _BASE_RELATIVE=y</code>，<code>DEBUG_INFO_BTF=y</code>，符号和结构偏移可以从 <code>boot.img</code> 离线恢复。</li>
+<li><code>LTO_CLANG_FULL=y</code>、<code>CFI_CLANG=y + CFI_CLANG_SHADOW=y</code>、<code>CFI_PERMISSIVE</code> 未开，CFI 是强制态。</li>
+<li><code>VMAP_STACK=y</code>，<code>RANDOMIZE_KSTACK_OFFSET_DEFAULT</code> 未开，<code>SLUB</code> + <code>SLAB_FREELIST_RANDOM</code>，<code>USER_NS</code> 未开。</li>
+<li>硬约束：不触发系统更新；OTA 只能下载核验，不能安装/重启；root 必须 RAM-only；仓库私有，不公开序列号/域名/IP。</li>
+</ul>
+<h3 id="83-路线lsprivilege-tcp_zerocopy">8.3 路线：LSPrivilege + tcp_zerocopy</h3>
+<p>Redmi 用 LSPrivilege 的 GhostLock backend，三条候选路线：</p>
+<ol>
+<li><code>select_stack</code>：pselect 位移算出来是 -2，不可用。</li>
+<li><code>multicast_waiter</code>：264 字节缓冲区，实测差 8 字节够不到 waiter。</li>
+<li><code>tcp_zerocopy</code>：最终选择。</li>
+</ol>
+<p>tcp_zerocopy 的几何（5.15.194，kprobe + 反汇编对齐）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>量</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>__arm64_sys_futex</code> 入口 sp</td>
+<td>S</td>
+</tr>
+<tr>
+<td><code>tcp_zerocopy_receive</code> 入口 sp</td>
+<td>S - 0x280</td>
+</tr>
+<tr>
+<td>zc 局部变量地址</td>
+<td>do_tcp_sp + 0x40 = S - 0x240</td>
+</tr>
+<tr>
+<td>futex waiter（ghost）基址</td>
+<td>S - 0x2f8</td>
+</tr>
+<tr>
+<td>waiter-&gt;lock（+0x38）</td>
+<td>S - 0x2c0</td>
+</tr>
+</tbody>
+</table></div>
+<p>静态看，zc 的 copy 落点比 waiter 浅 0xb8，根本碰不到。但 <code>tcp_zerocopy_receive</code> 的 prologue 会保存寄存器块，范围是 <code>[do_tcp_sp - 0x60, do_tcp_sp - 0x08]</code>，正好落在 <code>waiter + 0x18 .. waiter + 0x77</code>。其中保存的 <code>x26</code> 在 zc 分支里被清零，正好落在 <code>waiter-&gt;lock</code> 上。这就解释了为什么在 zc 之后让 victim 再进内核，lock 会被清 0，然后 panic。</p>
+<p>真正让写成功的是另一个现象：成功路径的 panic dump 里，<code>x27 = fake_lock</code>，说明那一次 zc copy 确实落到了 ghost 上。也就是说，<code>do_tcp_getsockopt</code> 的帧在某些条件下比静态值深 0xb0。这个“0xb0 位移”的触发条件到现在还没完全定位，但它是 Redmi 成功写的前提。</p>
+<h3 id="84-loophole-b-和写原语">8.4 Loophole B 和写原语</h3>
+<p>Redmi 的写原语同样是 <code>rt_mutex_adjust_prio_chain</code> 的 boost 分支 <code>rb_erase(fake_w0)</code>。难点是写完之后 <code>rt_mutex_setprio</code> 会拿到一个非法的 <code>pi_task</code>，导致崩溃。</p>
+<p>Loophole B 是独立复核时找到的第三条路：预先在 <code>fake_task-&gt;pi_waiters</code> 里放两棵树节点：</p>
+<ul>
+<li><code>fake_root2</code>，优先级 100；</li>
+<li><code>fake_w2</code>，作为 <code>rb_leftmost</code>，<code>task = 0</code>。</li>
+</ul>
+<p>当被释放的 waiter（优先级 120）重新入队时，它比 100 大，走右子树，<code>rb_leftmost</code> 不动，仍然指向 <code>fake_w2</code>。于是 <code>pi_task = fake_w2-&gt;task = 0</code>。<code>rt_mutex_setprio</code> 的早退条件是 <code>pi_top_task == pi_task &amp;&amp; effective_prio == prio</code>，<code>pi_top_task = 0</code>、<code>pi_task = 0</code>、优先级相等，于是直接返回，不再碰 runqueue。</p>
+<p>这条路径让写原语和合法的 <code>pi_task</code> 不再互斥。</p>
+<h3 id="85-w1-w2-与稳定性">8.5 W1 / W2 与稳定性</h3>
+<p>W1 是关 SELinux，W2 是改 cred。Redmi 的 W1 一开始用 8 字节零写，结果把 <code>selinux_state.initialized</code>（偏移 +2）也清 0，SELinux 断裂，binder 事务报 -22，<code>hang_detect</code> 倒计时，约 6 分钟后重启。</p>
+<p>修法是改成 leaf=0 的值写：写入 <code>page_base + 0x100</code>。这个值的字节 0 是 0，enforcing = 0；字节 2 来自 <code>page_base</code> 的 bits[16:23]，必须为奇数，initialized 才能保持 1。页对齐后 <code>page_base + 0x100</code> 的低 16 位固定是 <code>0x0100</code>，所以字节 2 只由页地址决定，不能假设任意页都行。实现里用 <code>payload_write_layout_accepts_page</code> 检查 <code>((page_base &gt;&gt; 16) &amp; 1) == 1</code>，不满足就重新喷一页；总在同一个页上写，约一半概率会把 initialized 清 0。这个改动让 1 小时稳定性判据通过。</p>
+<p>还有一个关键顺序：W2 把 <code>child-&gt;cred</code> 换成 <code>init_cred</code> 后，child 的 SELinux 域也变成 kernel。如果此时还在 enforcing，child 的每个 syscall 都会 EACCES（uid 0 + 全 caps 只绕 DAC，绕不过 MAC）。修法是在 cred 写落地后、verify 之前，先跑一次 W1（early），把 enforcing 打掉。</p>
+<h3 id="86-稳定性工程">8.6 稳定性工程</h3>
+<p>Redmi 的 panic 主要有几类：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>崩溃点</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rt_mutex_adjust_prio_chain + 0x4b8</code></td>
+<td>reclaim miss，回收页不是我们的</td>
+</tr>
+<tr>
+<td><code>+0x1b0</code>（x27=0）</td>
+<td>victim 的栈 waiter 在 zc 写之后被并发覆盖</td>
+</tr>
+<tr>
+<td><code>+0x14b0</code> / <code>+0x1384</code></td>
+<td><code>BUG_ON(top_waiter-&gt;lock != lock)</code>，waiter 字段被并发清掉</td>
+</tr>
+<tr>
+<td><code>rt_mutex_setprio + 0x50</code></td>
+<td><code>pi_task</code> 非法</td>
+</tr>
+</tbody>
+</table></div>
+<p>降低 panic 的工程手段：</p>
+<ol>
+<li><strong>settle 门</strong>：开机后 fork 风暴期 <code>/proc/stat</code> 的进程创建率能到 60–190/s。exploit 释放 31 个 mm_struct 对象后、关闭最后一个 memfd 前，任何 fork 只要拿到本 slab 的空位，slab 就不会清空，leak 页不会被 discard，回收 send 拿不到该页。所以先等进程创建率降到 3000/s 以下再跑（阈值看起来很宽，但实测有效），最多等 3 分钟。</li>
+<li><strong>32 KiB send</strong>：64 KiB 的 unix send 线性头是 0xe80，会进 kmalloc-4k；如果 cache 空，新开 order-3 slab 会把刚 discard 的 leak 页抢走。改成 32 KiB，线性头为 0，<code>__alloc_skb(0)</code> 只分配 384 字节，进 kmalloc-512。</li>
+<li><strong>不要 park</strong>：顾问建议在 zc 写后让 victim <code>pause()</code> park，等 consumer 再触发 walk。实测三个 park 变体全部确定性 panic：victim 任何内核入口（包括触发 walk 的 syscall 本身或 park 的 schedule 链）都会覆盖 ghost。唯一安全形态是 victim 用户态空转，consumer 另线程触发。</li>
+<li><strong>keeper + 重试</strong>：残余 panic 概率无法严格归零，因为 uid 2000 无法阻止系统 fork 分配 mm_struct，也没有内核读原语在触发前验证 fake 页/waiter。生产配置靠 keeper 的门 + 重试 + 稳定判据兜住用户体验。</li>
+</ol>
+<p>实测结果：</p>
+<ul>
+<li>1 小时稳定性判据 PASS：60 分钟、0 重启、60/60 采样 uid 0 + Permissive，chroot/dropbear/easytier/ssh 全程在线。</li>
+<li>10 轮 <code>adb reboot</code>：10/10 root 成功，1 次额外重启（keeper 的第二次 attempt 自动恢复，恢复时间 139 秒）。</li>
+<li>残余 panic 概率约 8%，主要在 reclaim miss 和 victim 栈 waiter 竞争两类。</li>
+</ul>
+<h3 id="87-host-侧">8.7 host 侧</h3>
+<p>Redmi 的 host 侧模式：</p>
+<ul>
+<li><code>redmi-sh.sh</code>：adb / REPL 封装。<code>sh_shell</code> 走 uid 2000，<code>repl</code> 走 <code>/data/local/tmp/.lsprivilege_repl</code> 的 UNIX socket，每连接 fork 一个 <code>sh -i</code>。</li>
+<li><code>redmi-root.sh</code>：幂等重新 root。已 root 直接返回；否则跑 lp5，轮询 REPL 的 <code>id -u == 0</code>；失败等设备回来重试，最多 5 轮。</li>
+<li><code>redmi-chroot.sh</code>：推 rootfs / easytier / 配置，解包 <code>/data/debian</code>，挂 proc/sys/dev/pts/data/sdcard，起 dropbear 和 easytier。</li>
+<li><code>redmi-auto.sh</code>：keeper，每 2 分钟一轮，关 OTA、检查 root、起 chroot。</li>
+<li><code>redmi-watchdog.sh</code>：60 秒巡检，连续 3 分钟半挂才 <code>adb reboot</code>，避免开机瞬态误判。</li>
+</ul>
+<p>设备侧 <code>redmi-chroot-up.sh</code> 是幂等的：rootfs 已解包就跳过；mount 每次都重挂；dropbear 和 easytier 用 <code>setsid nohup</code> 脱离 REPL 会话；<code>ip rule add pref 28000 lookup main</code> 补 Android 策略路由缺的 main 表。</p>
+<h3 id="88-结果与遗留">8.8 结果与遗留</h3>
+<p><strong>状态：基本完成。</strong> root 链、SELinux、1 小时稳定性都过了，但重打仍有约 8% 的 panic 概率，几个工程问题没有归零。</p>
+<ul>
+<li>全血 root 达成，1 小时稳定判据 PASS。</li>
+<li>残余 panic 概率未归零；成功路径的 0xb0 栈位移机制还没定位；没有内核读原语，无法在触发前验证 fake 页。</li>
+<li>gid 有侧写造成的垃圾值，属于 cosmetic，uid 不受影响。</li>
+<li>SELinux label 有残留，部分进程/文件标签非标准。</li>
+<li>easytier 会周期性抖动，进程在但组网断，keeper 只查进程存活，查不出这类故障。</li>
+<li>生产配置保持 lp43（md5 <code>8d7ff6f9…</code>），lp45/lp46 的 close 窗口收窄机制成立但端到端无收益，未部署。</li>
+</ul>
+<hr />
+<h2 id="9-三条路线的横向比较与选择建议">9. 三条路线的横向比较与选择建议</h2>
+<h3 id="91-怎么选">9.1 怎么选</h3>
+<ul>
+<li><strong>华为麒麟 + hkip 全开</strong>：参考 V30 Pro。重点是 hkip 位图、enforcing 指针受保护、模块加载的 vendor_file 标签。page-cred 比 graft init_cred 更稳，因为不改全局 cred。</li>
+<li><strong>老 MTK / 4.14 / 没有 Dirty Pipe</strong>：参考 X30 Max。pselect 可能因 LTO/位移不可行；可以考虑 sched_setattr PI 写原语 + oops 取 task + graft。代价是 SELinux 难保持，framework 可能死。</li>
+<li><strong>现代 5.15 / 有 BTF / tcp zerocopy 可用</strong>：参考 Redmi。先算三条 reclaim 路线的几何，选最接近的；W1 一定要保留 initialized；用 settle 门和 keeper 兜住残余 panic。</li>
+<li><strong>出货内核 <code>MODULE_SIG_FORCE=y</code></strong>：模块路线堵死，只能直接改写原语或 permissive_map 直改。</li>
+<li><strong>要当日常手机用</strong>：不要走 initialized=0 窗口。必须走 permissive_map 或保 initialized 的叶写，保证 framework 活着。</li>
+<li><strong>只当服务器用</strong>：initialized=0 窗口 + root daemon 可以接受，但要知道 UI / app 会死。</li>
+</ul>
+<h3 id="92-共同的成功条件">9.2 共同的成功条件</h3>
+<ol>
+<li>洞在，且触发链没有被编译器完全内联掉。</li>
+<li>有一个可用的 carrier，能把伪造 waiter 覆盖到栈上。</li>
+<li>有一个稳定的 KASLR 泄漏或 physmap 别名。</li>
+<li>写原语的侧写可控。</li>
+<li>SELinux 方案能让目标进程真正可用。</li>
+<li>有崩溃恢复和自动重试。</li>
+</ol>
+<p>缺任何一条，都会停在“拿到 uid 0 但用不了”或者“每次跑都 panic”的半成品状态。</p>
+<hr />
+<h2 id="10-从零推导三次-session-的关键转折">10. 从零推导：三次 session 的关键转折</h2>
+<p>这一节把三个项目从零开始的过程压缩成“决策链”。你为自己的设备重做时，可以照着这个顺序想。</p>
+<h3 id="101-v30-pro先把写语义钉死再谈-root">10.1 V30 Pro：先把写语义钉死，再谈 root</h3>
+<p>最初的状态是“有一个 GhostLock 的 exploit 代码，但一直打不中”。真正的转折来自把 mode-5 的读写语义完全解码，地址本身反而次要：</p>
+<ul>
+<li>栈上的 waiter 树字 = <code>(value, target)</code>，通过 pselect 的 <code>fd_set</code> 种进去；</li>
+<li><code>rb_erase</code> 的 Case 3 做 <code>[target] ← value</code>，附带 <code>[value + 8]</code> 的侧写；</li>
+<li>读原语是把地址写进 <code>random_table[boot_id].data</code>，再读 <code>/proc/sys/kernel/random/boot_id</code> 拿 16 字节；</li>
+<li>页面侧的 <code>fake_parent</code> 决定走不走 erase 分支，<code>slot - 8</code> 是唯一验证过安全的邻域。</li>
+</ul>
+<p>语义清楚之后，才可能做 page-cred：先让 victim <code>unshare(CLONE_NEWUSER)</code> 过 hkip 白名单，再在可控页里伪造完整 cred，最后把 <code>task-&gt;cred</code> 换过去。第一次落地是 2026-11-24 凌晨，之后又解决了 canonical <code>user_ns</code>（否则 <code>cap_capable</code> 比指针失败）、K1 域转换、shell REPL、SELinux permissive。</p>
+<p>几个反直觉的结论：</p>
+<ul>
+<li><strong><code>getenforce</code> 不可信</strong>，必须用行为探针。</li>
+<li><strong>不能手动踢 <code>selinux_state + 8</code></strong>，三次深砖。</li>
+<li><strong>hkip 的 BUG 不在 TEE</strong>，在 <code>prepare_creds</code> 的 gid 位图。</li>
+<li><strong><code>adb tcpip</code> 必须在落地前</strong>，否则杀掉整棵树。</li>
+<li><strong>第一次跑最容易成功</strong>，fresh boot 的 SLUB 基线最干净。</li>
+</ul>
+<p>推导过程的关键节点：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>当时的问题</th>
+<th>验证手段</th>
+<th>得到的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>现成 exploit 一直打不中</td>
+<td>打开 crumb 日志、对比 kick 耗时</td>
+<td>先把 mode-5 的读写语义钉死，不急着换代码</td>
+</tr>
+<tr>
+<td>2</td>
+<td>写原语能写，但落地率低</td>
+<td>kick oracle（0ms 落地 / 149ms miss）+ slab gate</td>
+<td>落空多数是回收页不是我们的，换 session 比重试更好</td>
+</tr>
+<tr>
+<td>3</td>
+<td>拿到 uid 0 但 caps 不生效</td>
+<td><code>cap_capable</code> 反汇编</td>
+<td><code>user_ns</code> 必须用 canonical 地址，physmap 别名会让指针比较失败</td>
+</tr>
+<tr>
+<td>4</td>
+<td>root 后手机自己重启</td>
+<td>pstore 的 call trace</td>
+<td>真凶是 hkip 的 gid 位图 BUG，TEE 失联是表象</td>
+</tr>
+<tr>
+<td>5</td>
+<td>enforcing 指针受 hypervisor 保护</td>
+<td>反汇编 <code>security_compute_av</code> / <code>selinux_policy_commit</code></td>
+<td>不能直接踢；只能复制策略改 permissive_map</td>
+</tr>
+<tr>
+<td>6</td>
+<td>模块加载 EPERM</td>
+<td>finit errno oracle</td>
+<td>文件标签是钥匙，用 <code>vendor_file</code> 标签的 loop 挂载</td>
+</tr>
+<tr>
+<td>7</td>
+<td>长时间稳定</td>
+<td>keeper / watchdog / pstore</td>
+<td>adb tcpip、fscrypt、早期 DFX 重启是主要运维坑</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="102-x30-max计划走-pselect实际走了另一条路">10.2 X30 Max：计划走 pselect，实际走了另一条路</h3>
+<p>这个项目最值得学习的是“及时换路”。</p>
+<p>第一阶段按 V30 Pro 的经验做：找开源包、重编内核、算 pselect 位移 14、重写 res-encode。分析结论是“可行”，但上机前发现几个硬问题：4.14 没有 Dirty Pipe，V30 的读原语搬不过来；<code>VMAP_STACK</code> 让栈回收时序不同；res-encode 还有 fd 319 的尾巴。</p>
+<p>第二阶段换成更直接的路线：</p>
+<ol>
+<li>用 simpleperf 采样内核 IP，算 slide；</li>
+<li>用 sched_setattr 的 PI 链做 8 字节写；</li>
+<li>写 <code>audit_enabled=0</code>，压 audit；</li>
+<li>写 <code>selinux_state.initialized=0</code>，开窗口；</li>
+<li>故意 oops，从 <code>x19</code> 取 task；</li>
+<li>graft <code>init_cred</code>，icfix，fork daemon。</li>
+</ol>
+<p>每一步都有坑：oops 会触发 WDT 复位，要靠 <code>/proc/wdk</code> 关看门狗；窗口内创建的文件没有合法 label；graft 后 exec 进入 loadpol 的链路会 panic；framework 必死。最后接受“无头服务器”形态，把 root 做成 daemon 通道。</p>
+<p>这里的经验是：<strong>分析阶段的“可行”不等于上机可行</strong>。当一条路线的依赖（Dirty Pipe、perf task 泄漏、模块签名）不成立时，换一条更原始的写原语，可能比硬修更快。</p>
+<p>推导过程的关键节点：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>当时的问题</th>
+<th>验证手段</th>
+<th>得到的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>公开资料说“软件路全灭”</td>
+<td>找荣耀官方开源包</td>
+<td>4.14.186 源码里 <code>remove_waiter()</code> 仍用 <code>current</code>，洞在</td>
+</tr>
+<tr>
+<td>2</td>
+<td>不知道编译器有没有把函数内联掉</td>
+<td>用 r383902 重编内核</td>
+<td>触发链函数还在，pselect 位移 = 14</td>
+</tr>
+<tr>
+<td>3</td>
+<td>位移 14 超出旧编码器能力</td>
+<td>重写 res-encode 为 4 源</td>
+<td>0–15 可行，16–17 勉强，18+ 不行</td>
+</tr>
+<tr>
+<td>4</td>
+<td>4.14 没有 Dirty Pipe，perf task 泄漏也被挡</td>
+<td>换写原语</td>
+<td>改用 sched_setattr PI 链 + oops 取 task</td>
+</tr>
+<tr>
+<td>5</td>
+<td>oops 后设备约 6–26 秒复位</td>
+<td>对照 pstore / boot reason</td>
+<td>MTK 看门狗；用 <code>/proc/wdk</code> 关掉</td>
+</tr>
+<tr>
+<td>6</td>
+<td>拿到 task 但 graft 后 20–30 秒 panic</td>
+<td>分离 noexec 实验</td>
+<td>不 exec loadpol，只保留 root daemon</td>
+</tr>
+<tr>
+<td>7</td>
+<td>SELinux 放行代价</td>
+<td>观察 framework / zygote</td>
+<td>initialized=0 必杀 framework，接受无头服务器</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="103-redmi把概率问题变成工程问题">10.3 Redmi：把概率问题变成工程问题</h3>
+<p>Redmi 的难点在“写了之后怎么不崩”，“能不能写”已经解决了。</p>
+<p>一开始三条 reclaim 路线静态几何都不重叠：tcp 差 0xb8，select 差 0xe8，multicast 差 8 字节。按静态分析应该全部不可行。但历史上确实写成功过 <code>selinux_enforcing=0</code>，于是团队去查“0xb0 未建模帧”。</p>
+<p>过程中有几个关键发现：</p>
+<ul>
+<li><strong>RB 颜色约定</strong>：<code>RB_BLACK=1</code>、<code>RB_RED=0</code>，和直觉相反。颜色搞反会直接 <code>rb_insert_color</code> 崩溃。</li>
+<li><strong>Loophole B</strong>：预先放一棵 fake 树，让 <code>pi_task=0</code>，绕过 <code>rt_mutex_setprio</code> 的崩溃。</li>
+<li><strong>W1 的 initialized 副作用</strong>：8 字节零写会把 <code>initialized</code> 清 0，framework 约 6 分钟必死。改成 leaf=0 的值写，保 initialized。</li>
+<li><strong>settle 门</strong>：开机 fork 风暴会抢走 leak slab，等进程创建率降下来再跑。</li>
+<li><strong>32 KiB send</strong>：避免 kmalloc-4k 线性头抢页。</li>
+</ul>
+<p>最后的结果是：1 小时稳定 PASS，10/10 root 成功，残余约 8% panic 靠 keeper 重试兜住。0xb0 的触发条件仍未完全定位，但没有它也能把系统做到可用。</p>
+<p>这里的经验是：<strong>当概率无法归零时，把它变成工程问题</strong>——加门、加重试、加监控，把用户感知从“经常崩”降到“偶尔重启一次，几分钟恢复”。</p>
+<p>推导过程的关键节点：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>当时的问题</th>
+<th>验证手段</th>
+<th>得到的结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>新机型，什么都不知道</td>
+<td>只读指纹 + boot.img 离线解析</td>
+<td>mt6835 / 5.15.194，有内嵌 kallsyms 和 BTF</td>
+</tr>
+<tr>
+<td>2</td>
+<td>三条 reclaim 路线选哪条</td>
+<td>反汇编 + kprobe 量栈帧</td>
+<td>pselect 位移 -2、multicast 差 8B，只能试 tcp zc</td>
+</tr>
+<tr>
+<td>3</td>
+<td>静态几何差 0xb8，按理够不到</td>
+<td>对比 panic dump 的 x27</td>
+<td>成功路径确实有 0xb0 的未建模帧</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>rb_insert_color</code> 崩溃</td>
+<td>反汇编红黑树</td>
+<td>RB_BLACK=1、RB_RED=0，颜色约定反了</td>
+</tr>
+<tr>
+<td>5</td>
+<td>写后 <code>rt_mutex_setprio</code> 崩</td>
+<td>全函数反汇编</td>
+<td>Loophole B：fake 树让 <code>pi_task=0</code> 早退</td>
+</tr>
+<tr>
+<td>6</td>
+<td>root 后约 6 分钟 hang</td>
+<td>BTF + <code>selinux_state</code> 布局</td>
+<td>W1 零写清掉了 initialized；改 leaf=0 值写</td>
+</tr>
+<tr>
+<td>7</td>
+<td>残余约 8% panic</td>
+<td>kprobe / perf tracepoint</td>
+<td>reclaim miss 与 victim 栈 waiter 竞争；加 settle 门 + keeper 重试</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="11-风险红线与运维">11. 风险、红线与运维</h2>
+<h3 id="111-绝对不要做的事">11.1 绝对不要做的事</h3>
+<ul>
+<li>不要 <code>remount,rw</code> 系统分区，不要刷 <code>vbmeta</code>，不要关 verity。BL 锁 + 只读分区 + dm-verity 三层叠加，写坏就是深砖。</li>
+<li>不要手动改 <code>selinux_state + 8</code> 的 enforcing 指针。V30 Pro 上三次深砖。</li>
+<li>不要覆盖 <code>/data/misc/adb/adb_keys</code>，只能追加。覆盖会把 host 锁在 USB 外。</li>
+<li>不要用 <code>pkill -f</code>，容易自匹配。用精确 <code>pgrep</code> + <code>kill</code>。</li>
+<li>不要在 host 通过 WiFi adb 观察时开飞行模式，会把自己踢下线。</li>
+<li>不要在 root 起来后做 <code>adb tcpip</code>，会杀掉 adbd 派生的整棵树。</li>
+<li>不要公开序列号、IP、域名、SSH 私钥、easytier <code>network_secret</code>。</li>
+</ul>
+<h3 id="112-崩溃恢复">11.2 崩溃恢复</h3>
+<ul>
+<li>半挂（adb 在，shell exec 失败）：<code>adb reboot</code>。</li>
+<li>深砖（<code>adb reboot</code> 也卡死）：物理长按电源键。</li>
+<li>掉线超过 20 分钟：停止重试，检查 USB / 电源 / 设备状态。</li>
+<li>panic 现场：pstore / <code>console-ramoops</code>，很多设备不需要 root 就能读。</li>
+<li>崩溃预算：连续失败 N 次就停，防止 bootloop。X30 Max 的 APK 用 5 次熔断；Redmi 的 keeper 用 5 轮重试。</li>
+</ul>
+<h3 id="113-ota">11.3 OTA</h3>
+<p>RAM-only root 的前提是漏洞不被补。设备自动更新可能把 GhostLock 修掉。只改 <code>/data</code> 的关 OTA 手段：</p>
+<pre><code class="language-sh">settings put global ota_disable_automatic_update 1
+pm uninstall --user 0 com.android.updater
+</code></pre>
+<p>第二条是 MIUI 的主更新 App，卸载后无法检查/下载/触发 OTA；<code>pm install-existing</code> 可以恢复。两条都跨重启持久，幂等。keeper 可以每轮重申。</p>
+<h3 id="114-隐私">11.4 隐私</h3>
+<p>公开发布前，至少替换：</p>
+<ul>
+<li>设备序列号 → <code>&lt;serial&gt;</code></li>
+<li>内网 IP → <code>&lt;phone-ip&gt;</code> / <code>&lt;host-ip&gt;</code></li>
+<li>域名 → <code>&lt;domain&gt;</code></li>
+<li>SSH 公钥/私钥、adb key → 删除或替换</li>
+<li>easytier 网络名、<code>network_secret</code>、relay 地址 → 删除</li>
+<li>应用包名如果包含用户名 → 改成 <code>com.example.rootapp</code></li>
+</ul>
+<hr />
+<h2 id="12-附件清单">12. 附件清单</h2>
+<p>附件都在仓库的 <code>files/</code> 目录。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="files/01-fingerprint.sh"><code>01-fingerprint.sh</code></a></td>
+<td>只读指纹采集：内核、配置、SELinux、ashmem、perf、kallsyms、块设备</td>
+</tr>
+<tr>
+<td><a href="files/02-pselect_shift.py"><code>02-pselect_shift.py</code></a></td>
+<td>从 <code>vmlinux</code> 反汇编算 pselect 位移</td>
+</tr>
+<tr>
+<td><a href="files/03-img_offsets.py"><code>03-img_offsets.py</code></a></td>
+<td>从 <code>System.map</code> + 重定位表提取符号相对偏移和 <code>random_table</code> 条目</td>
+</tr>
+<tr>
+<td><a href="files/04-permissive_map.c"><code>04-permissive_map.c</code></a></td>
+<td>V30 Pro 的 v30fix2 模块核心：hkip 位图 + permissive_map + 清 AVC</td>
+</tr>
+<tr>
+<td><a href="files/05-root_daemon.c"><code>05-root_daemon.c</code></a></td>
+<td>uid 0 命令通道 daemon：root_cmd / root_out / 授权策略</td>
+</tr>
+<tr>
+<td><a href="files/06-su_client.c"><code>06-su_client.c</code></a></td>
+<td>su 客户端：通过抽象 socket 把命令交给 daemon</td>
+</tr>
+<tr>
+<td><a href="files/07-keeper.sh"><code>07-keeper.sh</code></a></td>
+<td>host 侧 keeper 模板：巡检、重打、拉起服务、OTA 关闭</td>
+</tr>
+<tr>
+<td><a href="files/08-on-device-services.sh"><code>08-on-device-services.sh</code></a></td>
+<td>设备侧幂等脚本：chroot + dropbear + easytier + 路由规则</td>
+</tr>
+<tr>
+<td><a href="files/09-CHECKLIST.md"><code>09-CHECKLIST.md</code></a></td>
+<td>移植检查清单，可打印</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>没有放进去的东西</strong>：完整的 exploit <code>main.c</code>（5000 多行、强设备相关）、各机型的 <code>vmlinux</code> / <code>boot.img</code>、签名密钥、easytier 配置、设备序列号。这些要么太大，要么涉及隐私，要么换设备就必须重做。本文和附件给你的是方法和可复用的外围工具，核心 exploit 需要按你的设备重新推导。</p>
+<hr />
+<h2 id="附录-a术语表">附录 A：术语表</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>waiter</td>
+<td>内核栈上的等待者结构，线程等锁时使用</td>
+</tr>
+<tr>
+<td>carrier</td>
+<td>用来覆盖 waiter 栈内存的系统调用，如 pselect、getsockopt</td>
+</tr>
+<tr>
+<td>reclaim</td>
+<td>让 carrier 的栈缓冲区落到 waiter 原来位置的过程</td>
+</tr>
+<tr>
+<td>page-cred</td>
+<td>在可控页里伪造完整 cred，再换 <code>task-&gt;cred</code> 指针</td>
+</tr>
+<tr>
+<td>graft</td>
+<td>直接把 <code>task-&gt;cred</code> 写成 <code>init_cred</code></td>
+</tr>
+<tr>
+<td>icfix</td>
+<td>graft 后修复被侧写污染的 <code>init_cred</code></td>
+</tr>
+<tr>
+<td>physmap / direct map</td>
+<td>内核把物理内存线性映射到的虚拟地址区</td>
+</tr>
+<tr>
+<td>slide</td>
+<td>KASLR 的运行时偏移</td>
+</tr>
+<tr>
+<td>permissive_map</td>
+<td>SELinux 策略里按域标记 permissive 的位图</td>
+</tr>
+<tr>
+<td>initialized</td>
+<td><code>selinux_state</code> 里表示策略是否已加载的字节</td>
+</tr>
+<tr>
+<td>res-encode</td>
+<td>用 fd 就绪状态编码 pselect 结果位图的值</td>
+</tr>
+<tr>
+<td>settle 门</td>
+<td>等系统 fork 风暴平息再跑 exploit 的门禁</td>
+</tr>
+<tr>
+<td>keeper</td>
+<td>host 侧常驻脚本，负责检测和恢复 root</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="附录-b常见错误对照">附录 B：常见错误对照</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>可能原因</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>finit_module</code> errno=1</td>
+<td>文件标签不对，或 enforcing 还在</td>
+<td>用 <code>vendor_file</code> 标签 loop 挂载；确认模块加载权限</td>
+</tr>
+<tr>
+<td><code>finit_module</code> errno=129</td>
+<td><code>sig_enforce=1</code></td>
+<td>先 mode-10 零写 <code>sig_enforce</code></td>
+</tr>
+<tr>
+<td><code>finit_module</code> errno=17</td>
+<td>同名模块已加载</td>
+<td>视为成功</td>
+</tr>
+<tr>
+<td><code>getenforce</code> 永远是 Enforcing</td>
+<td>内核把它编译成常量</td>
+<td>用 <code>mount</code> / <code>mknod</code> / <code>tun</code> / <code>chcon</code> 行为探针</td>
+</tr>
+<tr>
+<td>root 后约 6 分钟重启</td>
+<td>W1 清掉了 <code>initialized</code></td>
+<td>改成保 initialized 的叶写</td>
+</tr>
+<tr>
+<td>root 后约 13–27 分钟干净重启</td>
+<td>早期观察到的华为 DFX 重启（<code>dfx_pm_system_reset</code>）</td>
+<td>先查 pstore；再确认 HKIP uid/gid 位图是否漏填，两者不要混为一谈</td>
+</tr>
+<tr>
+<td>落地后 victim 消失</td>
+<td>adb 会话关闭 / <code>adb tcpip</code> 杀树</td>
+<td>用 <code>setsid</code> 脱会话；tcpip 放落地前</td>
+</tr>
+<tr>
+<td><code>ENOKEY</code> / errno 126</td>
+<td>fscrypt 加密目录没有 key</td>
+<td>用普通目录；或先让 shell 用户预读文件进 page cache</td>
+</tr>
+<tr>
+<td>reclaim 一直 miss</td>
+<td>系统 fork 抢走 mm_struct slab</td>
+<td>加 settle 门；检查 send 大小和线性头</td>
+</tr>
+<tr>
+<td><code>BUG_ON(top_waiter-&gt;lock != lock)</code></td>
+<td>waiter 字段被并发清掉</td>
+<td>检查 carrier 时序；加 inflight 保护</td>
+</tr>
+<tr>
+<td>panic 在 <code>rt_mutex_setprio</code></td>
+<td><code>pi_task</code> 非法</td>
+<td>用 Loophole B 让 <code>pi_task=0</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="附录-c一句话总结">附录 C：一句话总结</h2>
+<p>GhostLock 给了一个“8 字节写 + 零写”的原语；真正决定成败的，是你能不能找到一条稳定的 carrier 把伪造 waiter 送到栈上，能不能把 side write 控制住，以及拿到 uid 0 之后能不能让 SELinux 和目标进程活着。三台设备分别用 pselect、sched_setattr、tcp zerocopy 回答了前两个问题，用模块 permissive_map、initialized 窗口、保 initialized 叶写回答了第三个问题。</p>
+<hr />
+<p><em>本文基于三台自有设备的真实实验记录整理。请只在你拥有或获授权的设备上复现。</em></p>
+    </article>
+
+    <footer>
+      本文基于三台自有设备的真实实验记录整理。方法可复用，偏移和地址必须按你的设备重算。请只在你拥有或获授权的设备上复现。
+    </footer>
+  </main>
+</div>
+
+<button class="to-top" id="toTop" aria-label="回到顶部">↑</button>
+<button class="theme-toggle" id="themeBtn" aria-label="切换主题">◐</button>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var q = new URLSearchParams(location.search).get('theme');
+  var saved = q || localStorage.getItem('gl-theme');
+  if (saved) root.setAttribute('data-theme', saved);
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('gl-theme', next);
+  });
+
+  var progress = document.getElementById('progress');
+  var toTop = document.getElementById('toTop');
+  function onScroll() {
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    progress.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+    toTop.classList.toggle('show', h.scrollTop > 600);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  var sidebar = document.getElementById('sidebar');
+  document.getElementById('menuBtn').addEventListener('click', function () {
+    sidebar.classList.toggle('open');
+  });
+  sidebar.addEventListener('click', function (e) {
+    if (e.target.tagName === 'A') sidebar.classList.remove('open');
+  });
+
+  // 代码复制
+  document.querySelectorAll('article pre').forEach(function (pre) {
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var text = code ? code.innerText : pre.innerText;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制'; }, 1200);
+      });
+    });
+    pre.appendChild(btn);
+  });
+
+  // 目录高亮
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var targets = links.map(function (a) {
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    return document.getElementById(id);
+  }).filter(Boolean);
+  if ('IntersectionObserver' in window) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        links.forEach(function (a) { a.classList.remove('active'); });
+        var a = links.find(function (x) {
+          return decodeURIComponent(x.getAttribute('href').slice(1)) === en.target.id;
+        });
+        if (a) a.classList.add('active');
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    targets.forEach(function (t) { obs.observe(t); });
+  }
+})();
+</script>
+</body>
+</html>
